@@ -1,0 +1,33 @@
+name: UI or Accessibility Task
+description: Build or refine a UI component, responsive layout, or WCAG accessibility improvement.
+title: "[UI] "
+labels: ["feature", "available"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Project Area
+      options:
+        - area: quests
+        - area: graph
+        - area: badges
+        - area: leaderboard
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Component / Improvement Description
+    validations:
+      required: true
+  - type: textarea
+    id: a11y
+    attributes:
+      label: Accessibility & Responsive Requirements
+      value: |
+        - [ ] Keyboard operable with visible focus ring
+        - [ ] Readable contrast and semantic HTML
+        - [ ] Status never communicated by color alone
+        - [ ] Tested on mobile viewport (>= 320px)
+    validations:
+      required: true

@@ -1,0 +1,30 @@
+name: Git Simulator Task
+description: Implement or test an in-memory Git simulator command, parser rule, or deterministic check.
+title: "[Sim] "
+labels: ["feature", "area: simulator", "available"]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Git Command or Engine Module
+      placeholder: git merge / src/sim/commands/merge.js
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected Deterministic Behavior
+      description: Describe working tree, index, commit DAG, and explanatory terminal output.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      value: |
+        - [ ] Pure JS module with zero DOM or OS execution dependencies
+        - [ ] Deterministic output and state transitions
+        - [ ] Unit tests included under `tests/`
+        - [ ] `npm run check` passes
+    validations:
+      required: true

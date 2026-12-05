@@ -1,0 +1,49 @@
+name: Quest Authoring
+description: Propose or claim a new learning quest across Git Basics, GitHub Flow, Algorithm Card, or Design Case tracks.
+title: "[Quest] "
+labels: ["content", "area: quests", "available"]
+body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: Learning Track
+      options:
+        - git-basics
+        - github-flow
+        - algo-card
+        - design-case
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Experience Tier
+      options:
+        - beginner
+        - intermediate
+    validations:
+      required: true
+  - type: input
+    id: target_file
+    attributes:
+      label: Target File Path
+      placeholder: content/quests/git-basics/git-basics-006.json
+    validations:
+      required: true
+  - type: textarea
+    id: objective
+    attributes:
+      label: Learning Objective & Steps
+      description: Describe what the learner accomplishes and the allowlisted Git commands practiced.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      value: |
+        - [ ] Valid JSON matching `schemas/quest.schema.json`
+        - [ ] Passes `npm run check` locally
+        - [ ] Uses only allowlisted simulator commands
+    validations:
+      required: true

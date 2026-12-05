@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a broken quest, simulator bug, accessibility barrier, or broken link.
+title: "[Bug] "
+labels: ["bug", "available"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Quest content or validator
+        - Git terminal simulator
+        - Commit graph visualizer
+        - Badges or leaderboard
+        - Documentation or links
+        - Accessibility or mobile layout
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open quest ...
+        2. Run command ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior / Error Output
+    validations:
+      required: true

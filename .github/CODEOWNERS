@@ -1,0 +1,14 @@
+# OpenTrail Area Ownership (CODEOWNERS)
+# Uncomment and replace team handles once GitHub org teams are created in MeridionLabs.
+#
+# *                          @MeridionLabs/opentrail-maintainers
+# /content/quests/           @MeridionLabs/opentrail-content-reviewers
+# /content/glossary/         @MeridionLabs/opentrail-content-reviewers
+# /content/tips/             @MeridionLabs/opentrail-content-reviewers
+# /content/badges/           @MeridionLabs/opentrail-maintainers
+# /src/sim/                  @MeridionLabs/opentrail-simulator-reviewers
+# /src/ui/                   @MeridionLabs/opentrail-ui-reviewers
+# /scripts/                  @MeridionLabs/opentrail-maintainers
+# /schemas/                  @MeridionLabs/opentrail-maintainers
+# /.github/                  @MeridionLabs/opentrail-maintainers
+# /docs/                     @MeridionLabs/opentrail-docs-reviewers

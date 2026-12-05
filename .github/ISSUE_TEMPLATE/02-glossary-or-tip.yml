@@ -1,0 +1,38 @@
+name: Glossary Term or Tip
+description: Add a beginner-friendly glossary entry, tip, or cheat sheet (1 contribution = 1 file).
+title: "[Content] "
+labels: ["good first issue", "content", "available"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Content Type
+      options:
+        - Glossary term (content/glossary/<slug>.json)
+        - Tip or cheat sheet (content/tips/<slug>.md)
+        - Contributor profile (content/contributors/<handle>.json)
+    validations:
+      required: true
+  - type: input
+    id: target_file
+    attributes:
+      label: Target File Path
+      placeholder: content/glossary/branch.json
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What should this entry explain?
+      description: Keep explanations clear, concise, and beginner-friendly.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      value: |
+        - [ ] Single new file added in the target directory
+        - [ ] Passes `npm run check` locally
+    validations:
+      required: true
