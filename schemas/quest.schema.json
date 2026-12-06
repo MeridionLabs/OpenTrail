@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenTrail Quest",
+  "type": "object",
+  "required": ["id", "track", "title", "difficulty", "points", "steps", "checks", "author"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(git-basics|github-flow|algo-card|design-case)-\\d{3}$"
+    },
+    "track": {
+      "type": "string",
+      "enum": ["git-basics", "github-flow", "algo-card", "design-case"]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 100
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["easy", "medium", "hard"]
+    },
+    "points": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 50
+    },
+    "prerequisites": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(git-basics|github-flow|algo-card|design-case)-\\d{3}$"
+      }
+    },
+    "estimatedMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["instruction", "explain"],
+        "additionalProperties": false,
+        "properties": {
+          "instruction": { "type": "string", "minLength": 8 },
+          "command": { "type": "string", "minLength": 1 },
+          "explain": { "type": "string", "minLength": 8 }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "additionalProperties": true,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "command-matches",
+              "branch-exists",
+              "commit-count",
+              "head-at",
+              "clean-working-tree",
+              "file-staged",
+              "remote-exists"
+            ]
+          },
+          "pattern": { "type": "string" }
+        }
+      }
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "git-basics-004",
+  "track": "git-basics",
+  "title": "Undo your last commit",
+  "difficulty": "easy",
+  "points": 10,
+  "prerequisites": ["git-basics-001"],
+  "estimatedMinutes": 5,
+  "steps": [
+    {
+      "instruction": "Undo the most recent commit while keeping changes staged.",
+      "command": "git reset --soft HEAD~1",
+      "explain": "This moves HEAD back one commit and keeps the changes in the index."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git reset"
+    }
+  ],
+  "author": "MeridionLabs"
+}

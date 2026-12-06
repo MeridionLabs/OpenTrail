@@ -1,0 +1,23 @@
+{
+  "id": "github-flow-001",
+  "track": "github-flow",
+  "title": "Create a focused feature branch",
+  "difficulty": "easy",
+  "points": 15,
+  "prerequisites": ["git-basics-001"],
+  "estimatedMinutes": 5,
+  "steps": [
+    {
+      "instruction": "Create and switch to a new branch for your feature work.",
+      "command": "git switch -c feat/first-quest",
+      "explain": "Working on a short-lived feature branch keeps main clean and ready for pull requests."
+    }
+  ],
+  "checks": [
+    {
+      "type": "branch-exists",
+      "branch": "feat/first-quest"
+    }
+  ],
+  "author": "MeridionLabs"
+}

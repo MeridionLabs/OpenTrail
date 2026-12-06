@@ -1,0 +1,22 @@
+{
+  "id": "git-basics-001",
+  "track": "git-basics",
+  "title": "Initialize a new Git repository",
+  "difficulty": "easy",
+  "points": 10,
+  "estimatedMinutes": 3,
+  "steps": [
+    {
+      "instruction": "Initialize a fresh Git repository in the sandbox workspace.",
+      "command": "git init",
+      "explain": "This creates the repository metadata and sets up the default main branch."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git init$"
+    }
+  ],
+  "author": "MeridionLabs"
+}
