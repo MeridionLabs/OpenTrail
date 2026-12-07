@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenTrail — Guided Open-Source Onboarding</title>
+    <link rel="stylesheet" href="./styles/tokens.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#/">OpenTrail</a>
+        <nav aria-label="Primary navigation">
+          <ul class="nav-list">
+            <li><a href="#tracks">Tracks</a></li>
+            <li><a href="./docs/first-pr-in-10-minutes.md">First PR Guide</a></li>
+            <li>
+              <a
+                href="https://github.com/MeridionLabs/OpenTrail/discussions"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Stuck? Help
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="container">
+      <section class="hero" aria-labelledby="hero-title">
+        <p class="eyebrow">Learn the workflow by using the workflow</p>
+        <h1 id="hero-title">Your guided path from first GitHub visit to real open-source PRs.</h1>
+        <p class="lead">
+          Complete practical Git quests, practice safely in the browser simulator, and graduate to
+          ready issues in companion repositories <strong>Prism</strong> and <strong>Orrery</strong>.
+        </p>
+      </section>
+
+      <section id="tracks" class="tracks-section" aria-labelledby="tracks-title">
+        <h2 id="tracks-title">Starter Quests Preview</h2>
+        <p class="section-note">
+          Run <code>npm run build:index</code> and <code>npm run serve</code> to preview quests
+          loaded from <code>generated/quests-index.json</code>.
+        </p>
+        <div id="quest-list" class="quest-grid" aria-live="polite">
+          <p class="muted">Loading starter quests...</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>OpenTrail &bull; MIT Licensed &bull; Built by contributors at MeridionLabs</p>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
