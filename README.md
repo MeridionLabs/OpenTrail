@@ -56,7 +56,7 @@ npm run serve
 ## Need Help or Stuck?
 
 - Start with our **[First PR in 10 Minutes](docs/first-pr-in-10-minutes.md)** walkthrough.
-- Review the **[Contributing Guide](CONTRIBUTING.md)** and **[Code of Conduct](CODE_OF_CONDUCT.md)**.
+- Review the **[Contributing Guide](CONTRIBUTING.md)**, **[Code of Conduct](CODE_OF_CONDUCT.md)**, and **[Security Policy](SECURITY.md)**.
 - Ask questions anytime in **[GitHub Discussions](https://github.com/MeridionLabs/OpenTrail/discussions)**.
 
 ## Review Expectations
