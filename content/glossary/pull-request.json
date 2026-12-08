@@ -1,0 +1,9 @@
+{
+  "slug": "pull-request",
+  "term": "Pull Request",
+  "definition": "A proposal to merge a set of commits from one branch or fork into another branch, allowing maintainers to review and discuss changes before merging.",
+  "example": "Open a pull request from your feature branch feat/add-glossary-term to main.",
+  "related": ["branch", "fork", "merge"],
+  "author": "puneetnith28"
+}
+
