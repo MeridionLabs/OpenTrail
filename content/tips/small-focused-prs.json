@@ -1,0 +1,7 @@
+{
+  "id": "small-focused-prs",
+  "title": "Keep Pull Requests Small and Focused",
+  "tip": "Address one issue or add one content file per pull request so reviewers can give faster feedback and avoid merge conflicts.",
+  "author": "puneetnith28"
+}
+

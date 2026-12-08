@@ -1,0 +1,12 @@
+{
+  "id": "first-pr",
+  "name": "First Pull Request",
+  "description": "Awarded when your first pull request is merged into OpenTrail.",
+  "category": "verified",
+  "icon": "git-pull-request",
+  "criteria": {
+    "type": "merged-prs",
+    "count": 1
+  }
+}
+
