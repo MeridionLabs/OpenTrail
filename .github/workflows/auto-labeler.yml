@@ -1,0 +1,66 @@
+name: Auto Labeler
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Apply area and type labels from changed files
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number,
+              per_page: 100
+            });
+
+            const labels = new Set(["needs review"]);
+
+            for (const f of files) {
+              if (f.filename.startsWith("content/quests/")) {
+                labels.add("content");
+                labels.add("area: quests");
+              } else if (
+                f.filename.startsWith("content/glossary/") ||
+                f.filename.startsWith("content/tips/") ||
+                f.filename.startsWith("content/contributors/")
+              ) {
+                labels.add("content");
+              } else if (f.filename.startsWith("content/badges/")) {
+                labels.add("content");
+                labels.add("area: badges");
+              } else if (f.filename.startsWith("content/i18n/")) {
+                labels.add("translation");
+              } else if (f.filename.startsWith("src/sim/")) {
+                labels.add("area: simulator");
+              } else if (f.filename.includes("commit-graph")) {
+                labels.add("area: graph");
+              } else if (f.filename.includes("leaderboard")) {
+                labels.add("area: leaderboard");
+              } else if (f.filename.startsWith("tests/")) {
+                labels.add("test");
+              } else if (f.filename.startsWith(".github/") || f.filename.startsWith("scripts/")) {
+                labels.add("area: CI");
+              } else if (f.filename.startsWith("docs/") || f.filename === "README.md") {
+                labels.add("docs");
+              }
+            }
+
+            if (labels.size > 0) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: pull_number,
+                labels: [...labels]
+              });
+            }

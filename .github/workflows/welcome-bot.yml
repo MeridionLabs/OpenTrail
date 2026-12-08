@@ -1,0 +1,46 @@
+name: Welcome Bot
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  greet-first-timer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Greet first-time contributor
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const assoc = context.payload.issue
+              ? context.payload.issue.author_association
+              : context.payload.pull_request.author_association;
+
+            if (assoc !== "FIRST_TIME_CONTRIBUTOR" && assoc !== "NONE") {
+              return;
+            }
+
+            const user = context.payload.sender.login;
+            const body = [
+              `Welcome to OpenTrail, @${user}!`,
+              "",
+              "Here is our quick checklist to make your contribution smooth:",
+              "1. Read our [First PR in 10 Minutes](https://github.com/MeridionLabs/OpenTrail/blob/main/docs/first-pr-in-10-minutes.md) guide and [CONTRIBUTING.md](https://github.com/MeridionLabs/OpenTrail/blob/main/CONTRIBUTING.md).",
+              "2. Keep changes focused (one contribution = one new file where applicable).",
+              "3. Run `npm run check` locally before pushing.",
+              "4. Stuck? Ask anytime in [GitHub Discussions](https://github.com/MeridionLabs/OpenTrail/discussions)."
+            ].join("\n");
+
+            const number = context.issue.number;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: number,
+              body
+            });
