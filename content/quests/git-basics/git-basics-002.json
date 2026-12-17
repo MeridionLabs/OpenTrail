@@ -1,0 +1,44 @@
+{
+  "id": "git-basics-002",
+  "track": "git-basics",
+  "title": "Stage files with git add",
+  "difficulty": "easy",
+  "points": 10,
+  "prerequisites": [
+    "git-basics-001"
+  ],
+  "estimatedMinutes": 5,
+  "steps": [
+    {
+      "instruction": "Create a README.md file in the sandbox workspace.",
+      "command": "touch README.md",
+      "explain": "The new file exists only in your working directory. Git can see it, but it is not part of any commit yet."
+    },
+    {
+      "instruction": "Check what Git thinks of the new file.",
+      "command": "git status",
+      "explain": "README.md is listed under \"Untracked files\": Git has noticed it but has not been told to include it in the next commit."
+    },
+    {
+      "instruction": "Stage README.md so it will be part of the next commit.",
+      "command": "git add README.md",
+      "explain": "git add copies the file's current content into the staging area (the index). Only what is staged goes into the next commit; you could also stage everything with git add ."
+    },
+    {
+      "instruction": "Run git status again and compare it with the first time.",
+      "command": "git status",
+      "explain": "README.md now appears under \"Changes to be committed\". The staging area sits between your working directory and history, so you can choose exactly which edits go into each commit and leave the rest for later."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git add (README\\.md|\\.)$"
+    },
+    {
+      "type": "file-staged",
+      "path": "README.md"
+    }
+  ],
+  "author": "Moaz-Khur"
+}
