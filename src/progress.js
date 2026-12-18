@@ -278,12 +278,15 @@ export function getStreakSummary(storage = getDefaultStorage()) {
  * Clear saved learner progress and return a clean progress object.
  * @param {Storage} [storage] localStorage-compatible adapter.
  * @returns {ReturnType<typeof loadProgress>} Clean progress.
+ * @throws {Error} If storage is unavailable.
  */
 export function resetProgress(storage = getDefaultStorage()) {
-  if (storage && typeof storage.removeItem === "function") {
-    storage.removeItem(STORAGE_KEY);
-  } else if (storage) {
+  if (!storage) {
+    throw new Error("Cannot reset progress because storage is unavailable.");
+  }
+  if (typeof storage.removeItem !== "function") {
     throw new TypeError("Storage adapter must provide removeItem().");
   }
+  storage.removeItem(STORAGE_KEY);
   return createDefaultProgress();
 }

@@ -128,3 +128,10 @@ test("step index persists and reset clears saved progress", () => {
   assert.deepEqual(resetProgress(storage), defaultProgress());
   assert.deepEqual(loadProgress(storage), defaultProgress());
 });
+
+test("resetProgress reports unavailable storage instead of returning defaults", () => {
+  assert.throws(
+    () => resetProgress(),
+    /storage is unavailable/
+  );
+});
