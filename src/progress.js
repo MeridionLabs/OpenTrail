@@ -1,3 +1,7 @@
+/**
+ * Synchronous progress mutations require a single writer per storage key.
+ * Callers must coordinate cross-context writes and resets before enabling them.
+ */
 const STORAGE_KEY = "opentrail_v1_progress";
 const PROGRESS_VERSION = 1;
 
@@ -44,9 +48,9 @@ function isValidProgress(progress) {
     !progress.quests ||
     typeof progress.quests !== "object" ||
     Array.isArray(progress.quests) ||
-    !Number.isInteger(progress.currentStepIndex) ||
+    !Number.isSafeInteger(progress.currentStepIndex) ||
     progress.currentStepIndex < 0 ||
-    !Number.isFinite(progress.xp) ||
+    !Number.isSafeInteger(progress.xp) ||
     progress.xp < 0 ||
     !progress.streak ||
     typeof progress.streak !== "object" ||
@@ -61,7 +65,7 @@ function isValidProgress(progress) {
       quest &&
       typeof quest === "object" &&
       (quest.status === "started" || quest.status === "completed") &&
-      Number.isFinite(quest.points) &&
+      Number.isSafeInteger(quest.points) &&
       quest.points >= 0
   );
 }
@@ -84,7 +88,7 @@ function recordActivity(progress) {
 
 function persistProgress(progress, storage) {
   if (!storage) {
-    return progress;
+    throw new Error("Cannot persist progress because storage is unavailable.");
   }
   if (typeof storage.setItem !== "function") {
     throw new TypeError("Storage adapter must provide setItem().");
@@ -94,8 +98,57 @@ function persistProgress(progress, storage) {
   return progress;
 }
 
+function readStoredProgress(storage) {
+  if (!storage) {
+    return { status: "unavailable", progress: createDefaultProgress() };
+  }
+
+  let saved;
+  try {
+    if (typeof storage.getItem !== "function") {
+      return { status: "unavailable", progress: createDefaultProgress() };
+    }
+    saved = storage.getItem(STORAGE_KEY);
+  } catch {
+    return { status: "unreadable", progress: createDefaultProgress() };
+  }
+
+  if (saved === null) {
+    return { status: "empty", progress: createDefaultProgress() };
+  }
+  if (typeof saved !== "string") {
+    return { status: "invalid", progress: createDefaultProgress() };
+  }
+
+  try {
+    const progress = JSON.parse(saved);
+    if (isValidProgress(progress)) {
+      return { status: "valid", progress };
+    }
+  } catch {
+    // The public load operation returns defaults; mutations refuse to overwrite this record.
+  }
+  return { status: "invalid", progress: createDefaultProgress() };
+}
+
+function setQuest(quests, questId, quest) {
+  Object.defineProperty(quests, questId, {
+    configurable: true,
+    enumerable: true,
+    value: quest,
+    writable: true
+  });
+}
+
 function updateProgress(storage, update) {
-  const progress = loadProgress(storage);
+  const result = readStoredProgress(storage);
+  if (result.status !== "empty" && result.status !== "valid") {
+    throw new Error(
+      `Cannot update progress because storage is ${result.status}; refusing to overwrite saved data.`
+    );
+  }
+
+  const progress = result.progress;
   update(progress);
   return persistProgress(progress, storage);
 }
@@ -107,21 +160,7 @@ function updateProgress(storage, update) {
  * @returns {{version: number, quests: Object, currentStepIndex: number, xp: number, streak: {activeDates: string[]}}}
  */
 export function loadProgress(storage = getDefaultStorage()) {
-  if (!storage || typeof storage.getItem !== "function") {
-    return createDefaultProgress();
-  }
-
-  try {
-    const saved = storage.getItem(STORAGE_KEY);
-    if (!saved) {
-      return createDefaultProgress();
-    }
-
-    const progress = JSON.parse(saved);
-    return isValidProgress(progress) ? progress : createDefaultProgress();
-  } catch {
-    return createDefaultProgress();
-  }
+  return readStoredProgress(storage).progress;
 }
 
 /**
@@ -136,8 +175,8 @@ export function markQuestStarted(questId, storage = getDefaultStorage()) {
   }
 
   return updateProgress(storage, (progress) => {
-    if (!progress.quests[questId]) {
-      progress.quests[questId] = { status: "started", points: 0 };
+    if (!Object.hasOwn(progress.quests, questId)) {
+      setQuest(progress.quests, questId, { status: "started", points: 0 });
     }
     recordActivity(progress);
   });
@@ -154,15 +193,20 @@ export function markQuestCompleted(questId, points, storage = getDefaultStorage(
   if (typeof questId !== "string" || questId.trim() === "") {
     throw new TypeError("questId must be a non-empty string.");
   }
-  if (!Number.isInteger(points) || points < 0) {
-    throw new RangeError("points must be a non-negative integer.");
+  if (!Number.isSafeInteger(points) || points < 0) {
+    throw new RangeError("points must be a non-negative safe integer.");
   }
 
   return updateProgress(storage, (progress) => {
-    const quest = progress.quests[questId];
+    const hasQuest = Object.hasOwn(progress.quests, questId);
+    const quest = hasQuest ? progress.quests[questId] : undefined;
     if (!quest || quest.status !== "completed") {
-      progress.xp += points;
-      progress.quests[questId] = { status: "completed", points };
+      const totalXp = progress.xp + points;
+      if (!Number.isSafeInteger(totalXp)) {
+        throw new RangeError("Total XP must remain a non-negative safe integer.");
+      }
+      progress.xp = totalXp;
+      setQuest(progress.quests, questId, { status: "completed", points });
     }
     recordActivity(progress);
   });
@@ -175,8 +219,8 @@ export function markQuestCompleted(questId, points, storage = getDefaultStorage(
  * @returns {ReturnType<typeof loadProgress>} Updated progress.
  */
 export function setCurrentStepIndex(stepIndex, storage = getDefaultStorage()) {
-  if (!Number.isInteger(stepIndex) || stepIndex < 0) {
-    throw new RangeError("stepIndex must be a non-negative integer.");
+  if (!Number.isSafeInteger(stepIndex) || stepIndex < 0) {
+    throw new RangeError("stepIndex must be a non-negative safe integer.");
   }
 
   return updateProgress(storage, (progress) => {

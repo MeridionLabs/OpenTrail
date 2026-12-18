@@ -31,12 +31,22 @@ function localDate(date) {
   return `${year}-${month}-${day}`;
 }
 
+function defaultProgress() {
+  return {
+    version: 1,
+    quests: {},
+    currentStepIndex: 0,
+    xp: 0,
+    streak: { activeDates: [] }
+  };
+}
+
 test("loadProgress falls back to defaults for corrupted or unavailable storage", () => {
   const corrupted = createStorage("{not valid JSON");
-  assert.deepEqual(loadProgress(corrupted), loadProgress(undefined));
+  assert.deepEqual(loadProgress(corrupted), defaultProgress());
 
   const unavailable = { getItem() { throw new Error("storage blocked"); } };
-  assert.deepEqual(loadProgress(unavailable), loadProgress(undefined));
+  assert.deepEqual(loadProgress(unavailable), defaultProgress());
 });
 
 test("quest completion awards XP once and persists progress", () => {
@@ -48,6 +58,49 @@ test("quest completion awards XP once and persists progress", () => {
   assert.equal(repeated.xp, 5);
   assert.deepEqual(repeated.quests["git-basics-001"], { status: "completed", points: 5 });
   assert.equal(loadProgress(storage).xp, 5);
+});
+
+test("mutations refuse to overwrite progress when storage cannot be read", () => {
+  let writtenValue;
+  const storage = {
+    getItem() {
+      throw new Error("storage blocked");
+    },
+    setItem(_key, value) {
+      writtenValue = value;
+    }
+  };
+
+  assert.throws(() => markQuestStarted("new-quest", storage), /refusing to overwrite/);
+  assert.equal(writtenValue, undefined);
+});
+
+test("special quest IDs are stored as own properties and award XP once", () => {
+  const storage = createStorage();
+  markQuestCompleted("__proto__", 5, storage);
+  const repeated = markQuestCompleted("__proto__", 5, storage);
+  const started = markQuestStarted("constructor", storage);
+
+  assert.equal(repeated.xp, 5);
+  assert.equal(Object.hasOwn(repeated.quests, "__proto__"), true);
+  assert.equal(Object.hasOwn(started.quests, "constructor"), true);
+  assert.equal(started.quests.constructor.status, "started");
+});
+
+test("unsafe rewards and XP totals are rejected without overwriting progress", () => {
+  const storage = createStorage();
+
+  assert.throws(
+    () => markQuestCompleted("too-large", Number.MAX_VALUE, storage),
+    RangeError
+  );
+  assert.equal(loadProgress(storage).xp, 0);
+
+  const progress = loadProgress(storage);
+  progress.xp = Number.MAX_SAFE_INTEGER;
+  storage.setItem("opentrail_v1_progress", JSON.stringify(progress));
+  assert.throws(() => markQuestCompleted("overflow", 1, storage), /Total XP/);
+  assert.equal(loadProgress(storage).xp, Number.MAX_SAFE_INTEGER);
 });
 
 test("streak summary updates for today's activity and counts consecutive dates", () => {
@@ -72,6 +125,6 @@ test("step index persists and reset clears saved progress", () => {
   setCurrentStepIndex(3, storage);
   assert.equal(loadProgress(storage).currentStepIndex, 3);
 
-  assert.deepEqual(resetProgress(storage), loadProgress(undefined));
-  assert.deepEqual(loadProgress(storage), loadProgress(undefined));
+  assert.deepEqual(resetProgress(storage), defaultProgress());
+  assert.deepEqual(loadProgress(storage), defaultProgress());
 });
