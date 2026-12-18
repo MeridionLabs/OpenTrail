@@ -1,0 +1,9 @@
+{
+  "slug": "branch",
+  "term": "Branch",
+  "definition": "An independent line of development in a Git repository that lets you work on a new feature or bug fix without affecting the main branch. Once your changes are tested and ready, you can merge the branch back into main through a pull request.",
+  "example": "git switch -c feat/my-change",
+  "related": ["commit", "repository", "pull-request"],
+  "author": "puneetnith28"
+}
+
