@@ -1,0 +1,44 @@
+{
+  "id": "git-basics-003",
+  "track": "git-basics",
+  "title": "Record staged changes with git commit",
+  "difficulty": "easy",
+  "points": 10,
+  "prerequisites": [
+    "git-basics-002"
+  ],
+  "estimatedMinutes": 5,
+  "steps": [
+    {
+      "instruction": "Check which changes are currently staged in the sandbox workspace.",
+      "command": "git status",
+      "explain": "Files listed under \"Changes to be committed\" are in the staging area (index). Only staged changes are included when you create the next commit."
+    },
+    {
+      "instruction": "Record the staged changes into Git history using git commit -m with a clear message.",
+      "command": "git commit -m \"Add initial README\"",
+      "explain": "A commit saves a permanent snapshot of your staged project tree, not just a line-by-line diff. Each commit snapshot stores the staged file contents, your commit message, author and timestamp metadata, a unique commit hash (ID), and a pointer to its parent commit (none for the first commit) so Git can link snapshots into history."
+    },
+    {
+      "instruction": "Inspect the commit history to verify your new commit was recorded.",
+      "command": "git log",
+      "explain": "git log displays each commit's unique hash, author, date, and message. HEAD points to the latest commit on your current branch."
+    },
+    {
+      "instruction": "Run git status again to confirm the working tree is clean after committing.",
+      "command": "git status",
+      "explain": "Because your staged changes are now safely recorded in Git history, there are no pending changes left to commit until you edit or add more files."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git commit"
+    },
+    {
+      "type": "commit-count",
+      "min": 1
+    }
+  ],
+  "author": "swajal-devs"
+}
