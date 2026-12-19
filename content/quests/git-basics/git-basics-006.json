@@ -9,17 +9,19 @@
   "steps": [
     {
       "instruction": "Open your terminal and run the git log command.",
-      "explain": "The git log command displays the commit history of the repository, including commit hashes, author details, dates, and commit messages."
+      "command": "git log",
+      "explain": "The git log command displays the commit history of the repository. Each commit has a unique commit hash, branch labels such as main identify branch positions, and HEAD indicates the currently checked-out commit."
     },
     {
       "instruction": "Run git log with the --oneline option.",
-      "explain": "Using git log --oneline condenses each commit to a single line, showing only the abbreviated commit hash and the commit message for a cleaner overview."
+      "command": "git log --oneline",
+      "explain": "The --oneline option displays each commit in a compact format with an abbreviated commit hash and commit message. It makes the repository history easier to read." 
     }
   ],
   "checks": [
     {
       "type": "command-matches",
-      "pattern": "git log"
+      "pattern": "^git log"
     }
   ],
   "author": "angelahuja"
