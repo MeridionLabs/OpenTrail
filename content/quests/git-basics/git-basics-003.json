@@ -25,9 +25,9 @@
       "explain": "git log displays each commit's unique hash, author, date, and message. HEAD points to the latest commit on your current branch."
     },
     {
-      "instruction": "Run git status again to confirm the working tree is clean after committing.",
+      "instruction": "Run git status again to check for any changes that remain after committing.",
       "command": "git status",
-      "explain": "Because your staged changes are now safely recorded in Git history, there are no pending changes left to commit until you edit or add more files."
+      "explain": "Your staged changes are now recorded in Git history. Any unstaged edits were not included in the commit and may still appear as pending changes in the working tree."
     }
   ],
   "checks": [
