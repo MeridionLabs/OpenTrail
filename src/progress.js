@@ -254,17 +254,23 @@ export function getStreakSummary(storage = getDefaultStorage()) {
   }
 
   const today = getToday();
-  const yesterdayDate = new Date();
-  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, "0")}-${String(yesterdayDate.getDate()).padStart(2, "0")}`;
+  const [year, month, day] = today.split("-").map(Number);
+  const todayDayNumber = Date.UTC(year, month - 1, day) / 86_400_000;
+  const yesterday = new Date((todayDayNumber - 1) * 86_400_000).toISOString().slice(0, 10);
   let currentStreak = 0;
-  let cursor = activeDateSet.has(today) ? today : activeDateSet.has(yesterday) ? yesterday : null;
+  let cursorDayNumber = activeDateSet.has(today)
+    ? todayDayNumber
+    : activeDateSet.has(yesterday)
+      ? todayDayNumber - 1
+      : null;
 
-  while (cursor && activeDateSet.has(cursor)) {
+  while (cursorDayNumber !== null) {
+    const cursor = new Date(cursorDayNumber * 86_400_000).toISOString().slice(0, 10);
+    if (!activeDateSet.has(cursor)) {
+      break;
+    }
     currentStreak += 1;
-    const [year, month, day] = cursor.split("-").map(Number);
-    const previousDate = new Date(year, month - 1, day - 1);
-    cursor = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, "0")}-${String(previousDate.getDate()).padStart(2, "0")}`;
+    cursorDayNumber -= 1;
   }
 
   return {

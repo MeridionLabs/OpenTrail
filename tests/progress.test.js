@@ -103,7 +103,9 @@ test("unsafe rewards and XP totals are rejected without overwriting progress", (
   assert.equal(loadProgress(storage).xp, Number.MAX_SAFE_INTEGER);
 });
 
-test("streak summary updates for today's activity and counts consecutive dates", () => {
+test("streak summary updates for today's activity and counts consecutive dates", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2024, 5, 15, 12) });
+
   const storage = createStorage();
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
