@@ -1,0 +1,13 @@
+
+{
+  "slug": "remote",
+  "term": "Remote",
+  "definition": "A remote is a named connection to another Git repository, usually hosted on a platform like GitHub. It allows you to exchange changes between your local repository and another repository using commands such as git fetch, git pull, and git push. When you clone a repository, Git automatically creates a remote named origin that points to the repository you cloned. If you fork a project, origin usually points to your fork, while upstream is commonly added as a remote pointing to the original repository.",
+  "example": "git remote -v",
+  "related": [
+    "fork",
+    "clone",
+    "upstream"
+  ],
+  "author": "cheshta1505-stack"
+}
