@@ -1,0 +1,99 @@
+
+.quest-card {
+  background: var(--surface);
+  border: 2px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: var(--space-md);
+  min-width: 0;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.quest-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.quest-card__title {
+  margin: 0.75rem 0 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.quest-card__track,
+.quest-card__description {
+  color: var(--text-muted);
+}
+
+.quest-card__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.quest-card__metadata span {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.4rem;
+  font-size: 0.85rem;
+}
+
+/* Locked: dashed border and explicit lock label */
+.quest-card--locked {
+  border-style: dashed;
+  border-color: #cbd5e1;
+}
+
+.quest-card--locked .quest-card__status {
+  color: #e2e8f0;
+}
+
+/* Available: solid border */
+.quest-card--available {
+  border-color: #38bdf8;
+}
+
+.quest-card--available .quest-card__status {
+  color: #7dd3fc;
+}
+
+/* In progress: double border */
+.quest-card--in-progress {
+  border: 3px double #facc15;
+}
+
+.quest-card--in-progress .quest-card__status {
+  color: #fde047;
+}
+
+/* Completed: thicker border and checkmark */
+.quest-card--completed {
+  border: 3px solid #4ade80;
+}
+
+.quest-card--completed .quest-card__status {
+  color: #86efac;
+}
+
+/* Keep interactive cards keyboard accessible */
+.quest-card:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+@media (max-width: 480px) {
+  .quest-card {
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quest-card {
+    transition: none;
+  }
+}
