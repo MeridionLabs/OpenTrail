@@ -31,6 +31,26 @@ function localDate(date) {
   return `${year}-${month}-${day}`;
 }
 
+function withFixedDate(now, callback) {
+  const OriginalDate = globalThis.Date;
+  class FixedDate extends OriginalDate {
+    constructor(...args) {
+      super(...(args.length === 0 ? [now] : args));
+    }
+
+    static now() {
+      return now.getTime();
+    }
+  }
+
+  globalThis.Date = FixedDate;
+  try {
+    return callback();
+  } finally {
+    globalThis.Date = OriginalDate;
+  }
+}
+
 function defaultProgress() {
   return {
     version: 1,
@@ -103,22 +123,22 @@ test("unsafe rewards and XP totals are rejected without overwriting progress", (
   assert.equal(loadProgress(storage).xp, Number.MAX_SAFE_INTEGER);
 });
 
-test("streak summary updates for today's activity and counts consecutive dates", (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: new Date(2024, 5, 15, 12) });
+test("streak summary updates for today's activity and counts consecutive dates", () => {
+  withFixedDate(new Date(2024, 5, 15, 12), () => {
+    const storage = createStorage();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const progress = loadProgress(storage);
+    progress.streak.activeDates = [localDate(yesterday)];
+    storage.setItem("opentrail_v1_progress", JSON.stringify(progress));
 
-  const storage = createStorage();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const progress = loadProgress(storage);
-  progress.streak.activeDates = [localDate(yesterday)];
-  storage.setItem("opentrail_v1_progress", JSON.stringify(progress));
+    markQuestStarted("git-basics-002", storage);
 
-  markQuestStarted("git-basics-002", storage);
-
-  assert.deepEqual(getStreakSummary(storage), {
-    currentStreak: 2,
-    longestStreak: 2,
-    lastActiveDate: localDate(new Date())
+    assert.deepEqual(getStreakSummary(storage), {
+      currentStreak: 2,
+      longestStreak: 2,
+      lastActiveDate: localDate(new Date())
+    });
   });
 });
 
