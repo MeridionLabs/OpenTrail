@@ -5,7 +5,6 @@
   "difficulty": "easy",
   "points": 10,
   "prerequisites": [
-    "git-basics-003"
   ],
   "steps": [
     {
