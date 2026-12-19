@@ -1,8 +1,8 @@
 {
   "slug": "repository",
   "term": "Repository",
-  "definition": "A repository, or repo, is a project folder that Git tracks, including all of its files and the full history of changes made to them. You can create one on your own computer or download a copy of an existing one from GitHub. A copy stored online, called a remote, lets you share your work and collaborate with others.",
+  "definition": "A Git repository is a project folder where Git tracks selected files and records the history of changes that have been committed. You can create one on your computer or copy one from GitHub; a remote is a separate repository that you can connect to when sharing changes.",
   "example": "git init",
-  "related": ["commit", "branch", "fork"],
+  "related": ["pull-request"],
   "author": "HarjotSingh-AIdev"
 }
