@@ -1,0 +1,32 @@
+{
+  "id": "github-flow-003",
+  "track": "github-flow",
+  "title": "Merging your completed feature branch",
+  "difficulty": "medium",
+  "points": 20,
+  "prerequisites": ["github-flow-002"],
+  "steps": [
+    {
+      "instruction": "Switch back to the main branch before merging your completed work.",
+      "command": "git switch main",
+      "explain": "You merge changes into the branch you are currently on, so switch to main first before bringing in feat/first-quest."
+    },
+    {
+      "instruction": "Merge the finished feature branch into main.",
+      "command": "git merge feat/first-quest",
+      "explain": "Because main has not moved ahead since you branched off, Git performs a fast-forward merge and simply advances the main branch pointer forward to match feat/first-quest."
+    },
+    {
+      "instruction": "Inspect the commit history to verify main now includes the feature commits.",
+      "command": "git log --oneline",
+      "explain": "Checking git log confirms that main now points to the latest commit from feat/first-quest with a clean linear history."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git merge"
+    }
+  ],
+  "author": "Mvch31"
+}	
