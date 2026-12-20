@@ -1,0 +1,13 @@
+
+{
+  "slug": "commit",
+  "term": "Commit",
+  "definition": "A commit is a saved snapshot of your changes in a Git repository. It records what changed and helps you track the project's history. Each commit has a unique identifier and a commit message describing the changes.",
+  "example": "git commit -m \"docs: fix typo in README\"",
+  "related": [
+    "repository",
+    "staging-area",
+    "branch"
+  ],
+  "author": "sabishjisho0-bit"
+}
