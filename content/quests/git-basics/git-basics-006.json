@@ -1,0 +1,27 @@
+{
+  "id": "git-basics-006",
+  "title": "Review commit history with git log",
+  "track": "git-basics",
+  "difficulty": "easy",
+  "points": 10,
+  "prerequisites": ["git-basics-003"],
+  "steps": [
+    {
+      "instruction": "Open your terminal and run the git log command.",
+      "command": "git log",
+      "explain": "The git log command displays the commit history of the repository. Each commit has a unique commit hash, branch labels such as main identify branch positions, and HEAD indicates the currently checked-out commit."
+    },
+    {
+      "instruction": "Run git log with the --oneline option.",
+      "command": "git log --oneline",
+      "explain": "The --oneline option displays each commit in a compact format with an abbreviated commit hash and commit message. It makes the repository history easier to read." 
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git log"
+    }
+  ],
+  "author": "angelahuja"
+}
