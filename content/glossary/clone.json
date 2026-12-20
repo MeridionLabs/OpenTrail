@@ -1,0 +1,13 @@
+
+{
+  "slug": "clone",
+  "term": "Clone",
+  "definition": "Cloning is the process of creating a local copy of a remote Git repository on your computer using git clone. It downloads the repository files and Git history so you can work on the project locally. Unlike a fork, which creates a separate copy of a repository on your GitHub account, a clone creates a copy on your local machine.",
+  "example": "git clone https://github.com/Pragun157/OpenTrail.git",
+  "related": [
+    "fork",
+    "repository",
+    "remote"
+  ],
+  "author": "Pragun157"
+}
