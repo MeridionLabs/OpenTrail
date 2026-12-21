@@ -23,17 +23,20 @@ const QUEST_STATES = {
 };
 
 export function QuestCard(quest, state = "available") {
-  if (!QUEST_STATES[state]) {
-    throw new Error(`Invalid quest state: ${state}`);
-  }
+  const safeState = Object.hasOwn(QUEST_STATES, state)
+    ? state
+    : "available";
 
   const card = document.createElement("article");
-  card.className = `quest-card quest-card--${state}`;
-  card.setAttribute("aria-label", `${quest.title} — ${QUEST_STATES[state].label}`);
+  card.className = `quest-card quest-card--${safeState}`;
+  card.setAttribute(
+    "aria-label",
+    `${quest.title} — ${QUEST_STATES[safeState].label}`
+  );
 
   const status = document.createElement("p");
   status.className = "quest-card__status";
-  status.textContent = `${QUEST_STATES[state].symbol} ${QUEST_STATES[state].label}`;
+  status.textContent = `${QUEST_STATES[safeState].symbol} ${QUEST_STATES[safeState].label}`;
 
   const title = document.createElement("h3");
   title.className = "quest-card__title";
@@ -64,7 +67,7 @@ export function QuestCard(quest, state = "available") {
 
   const description = document.createElement("p");
   description.className = "quest-card__description";
-  description.textContent = QUEST_STATES[state].description;
+  description.textContent = QUEST_STATES[safeState].description;
 
   card.append(status, title, track, metadata, description);
 

@@ -80,11 +80,7 @@
   color: #86efac;
 }
 
-/* Keep interactive cards keyboard accessible */
-.quest-card:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 4px;
-}
+
 
 @media (max-width: 480px) {
   .quest-card {
