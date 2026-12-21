@@ -180,6 +180,17 @@ function validateSimpleCollection(rootDir, subdir, idField, requiredFields, erro
       }
       seen.add(key);
     }
+    if (subdir === "glossary" && data.related !== undefined) {
+      if (!Array.isArray(data.related)) {
+        errors.push(`${relPath}: related must be an array of strings`);
+      } else {
+        data.related.forEach((item, idx) => {
+          if (typeof item !== "string") {
+            errors.push(`${relPath}: related[${idx}] must be a string`);
+          }
+        });
+      }
+    }  
   }
 
   return files.length;
