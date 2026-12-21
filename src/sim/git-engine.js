@@ -162,6 +162,22 @@ function tokenize(input) {
   return tokens;
 }
 
+function hasShellOperatorOutsideQuotes(input) {
+  let quote = null;
+  for (const character of input) {
+    if (quote) {
+      if (character === quote) {
+        quote = null;
+      }
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (SHELL_OPERATORS.test(character)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function result(state, ok, output, explanation, changed = false) {
   return { state, ok, output, explanation, changed };
 }
@@ -192,6 +208,10 @@ function snapshotsEqual(left, right) {
     }
   }
   return true;
+}
+
+function snapshotValuesEqual(left, right, path) {
+  return left.has(path) === right.has(path) && left.get(path) === right.get(path);
 }
 
 function isClean(state) {
@@ -626,22 +646,52 @@ function runSwitch(state, args) {
       "Create the branch first or select an existing branch."
     );
   }
-  if (!isClean(state)) {
-    return result(
-      state,
-      false,
-      "Your local changes would be overwritten by switching branches.",
-      "Commit or stash your changes before switching."
-    );
-  }
-
   if (create) {
     state.branches.set(name, headCommitId(state));
+  } else {
+    const currentSnapshot = headSnapshot(state);
+    const targetSnapshot = state.commits.get(state.branches.get(name))?.snapshot ?? new Map();
+    const paths = new Set([
+      ...currentSnapshot.keys(),
+      ...targetSnapshot.keys(),
+      ...state.index.keys(),
+      ...state.workingTree.keys()
+    ]);
+
+    for (const path of paths) {
+      const targetChanged = !snapshotValuesEqual(currentSnapshot, targetSnapshot, path);
+      const localChanged =
+        !snapshotValuesEqual(currentSnapshot, state.index, path) ||
+        !snapshotValuesEqual(state.index, state.workingTree, path);
+      if (
+        targetChanged &&
+        localChanged &&
+        (!snapshotValuesEqual(targetSnapshot, state.index, path) ||
+          !snapshotValuesEqual(targetSnapshot, state.workingTree, path))
+      ) {
+        return result(
+          state,
+          false,
+          "Your local changes would be overwritten by switching branches.",
+          "Commit or stash the changes to the conflicting files before switching."
+        );
+      }
+    }
+
+    for (const path of paths) {
+      if (snapshotValuesEqual(currentSnapshot, targetSnapshot, path)) {
+        continue;
+      }
+      if (targetSnapshot.has(path)) {
+        state.index.set(path, targetSnapshot.get(path));
+        state.workingTree.set(path, targetSnapshot.get(path));
+      } else {
+        state.index.delete(path);
+        state.workingTree.delete(path);
+      }
+    }
   }
   state.head = { type: "branch", ref: name };
-  const targetSnapshot = headSnapshot(state);
-  state.workingTree = cloneSnapshot(targetSnapshot);
-  state.index = cloneSnapshot(targetSnapshot);
   return result(
     state,
     true,
@@ -957,7 +1007,7 @@ export function dispatchCommand(state, rawInput) {
 
   const input = rawInput.trim();
   const isEcho = /^echo(?:\s|$)/.test(input);
-  if (!isEcho && SHELL_OPERATORS.test(input)) {
+  if (!isEcho && hasShellOperatorOutsideQuotes(input)) {
     return result(
       safeState,
       false,

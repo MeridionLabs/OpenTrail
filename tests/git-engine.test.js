@@ -160,6 +160,60 @@ test("commits advance only the current branch and switch restores its snapshot",
   assert.equal(state.head.ref, "main");
 });
 
+test("creating a branch preserves staged, unstaged, and untracked changes", () => {
+  let state = createCommittedRepo();
+  state = run(state, 'echo "staged" > README.md').state;
+  state = run(state, "git add README.md").state;
+  state = run(state, 'echo "unstaged" > README.md').state;
+  state = run(state, "touch local.txt").state;
+
+  state = run(state, "git switch -c feature/local-work").state;
+
+  assert.equal(state.head.ref, "feature/local-work");
+  assert.equal(state.branches.get("feature/local-work"), "c000001");
+  assert.equal(state.index.get("README.md"), "staged");
+  assert.equal(state.workingTree.get("README.md"), "unstaged");
+  assert.equal(state.workingTree.get("local.txt"), "");
+});
+
+test("switching branches preserves non-conflicting local changes", () => {
+  let state = createCommittedRepo();
+  state = run(state, "touch notes.txt").state;
+  state = run(state, "git add notes.txt").state;
+  state = run(state, 'git commit -m "Add notes"').state;
+  state = run(state, "git switch -c feature/docs").state;
+  state = run(state, 'echo "feature" > README.md').state;
+  state = run(state, "git add README.md").state;
+  state = run(state, 'git commit -m "Feature update"').state;
+  state = run(state, "git switch main").state;
+  state = run(state, 'echo "local notes" > notes.txt').state;
+  state = run(state, "touch untracked.txt").state;
+
+  state = run(state, "git switch feature/docs").state;
+
+  assert.equal(state.workingTree.get("README.md"), "feature");
+  assert.equal(state.index.get("README.md"), "feature");
+  assert.equal(state.workingTree.get("notes.txt"), "local notes");
+  assert.equal(state.index.get("notes.txt"), "");
+  assert.equal(state.workingTree.get("untracked.txt"), "");
+});
+
+test("switching branches rejects only when a dirty path would be overwritten", () => {
+  let state = createCommittedRepo();
+  state = run(state, "git switch -c feature/docs").state;
+  state = run(state, 'echo "feature" > README.md').state;
+  state = run(state, "git add README.md").state;
+  state = run(state, 'git commit -m "Feature update"').state;
+  state = run(state, "git switch main").state;
+  state = run(state, 'echo "local" > README.md').state;
+
+  const outcome = dispatchCommand(state, "git switch feature/docs");
+  assert.equal(outcome.ok, false);
+  assert.match(outcome.output, /would be overwritten/);
+  assert.equal(outcome.state.head.ref, "main");
+  assert.equal(outcome.state.workingTree.get("README.md"), "local");
+});
+
 test("history tracks executed allowlisted commands and log displays decorations and parent links", () => {
   const state = createCommittedRepo();
   const loggedOneline = run(state, "git log --oneline");
@@ -280,6 +334,19 @@ test("unknown, prototype, and shell/OS commands are rejected without throwing or
   assert.equal(Object.hasOwn(COMMAND_REGISTRY, "curl"), false);
   assert.equal(Object.getPrototypeOf(COMMAND_REGISTRY), null);
   assert.equal(Object.getPrototypeOf(COMMAND_REGISTRY.git), null);
+});
+
+test("shell operators are rejected outside quotes but allowed inside commit messages", () => {
+  let state = createRepoState();
+  state = run(state, "git init").state;
+  state = run(state, "touch README.md").state;
+  state = run(state, "git add README.md").state;
+  state = run(state, 'git commit -m "Fix $5 price"').state;
+
+  assert.equal(state.commits.get("c000001").message, "Fix $5 price");
+  const rejected = dispatchCommand(state, 'git commit -m "Another message"; ls');
+  assert.equal(rejected.ok, false);
+  assert.match(rejected.output, /Command rejected/);
 });
 
 test("invalid paths, branch names, and failed commands return atomic failures without recording history", () => {
