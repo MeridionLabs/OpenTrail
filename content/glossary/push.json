@@ -1,8 +1,0 @@
-{
-  "slug": "push",
-  "term": "Push",
-  "definition": "Push sends your local commits to a remote repository so they appear on GitHub. You can push a named topic branch to your fork to publish your work there. Pushing the branch alone does not open a pull request; you must create one to ask the project to review and merge your changes.",
-  "example": "After committing your change on my-topic, run git push origin my-topic to publish that branch to your fork.",
-  "related": ["fork"],
-  "author": "HarjotSingh-AIdev"
-}

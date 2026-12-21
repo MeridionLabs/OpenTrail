@@ -1,1187 +1,1005 @@
-/**
- * Pure ES module in-memory Git simulator engine for OpenTrail.
- * Zero DOM and zero Node/OS execution dependencies so it runs identically in
- * browser sandboxes and Node.js conformance tests.
- *
- * Implements the core Git Basics command set: `init`, `add`, `commit`,
- * `status`, and `log`, plus allowlisted sandbox file helpers (`touch`, `echo`,
- * `ls`, `clear`, `help`).
- */
+const DEFAULT_BRANCH = "main";
+const SHELL_OPERATORS = /[;&|<>`$\\\n\r]/;
+const COMMIT_ID_PATTERN = /^c(\d{6,})$/;
 
-/** @type {readonly string[]} */
-export const SUPPORTED_GIT_SUBCOMMANDS = Object.freeze([
-  "init",
-  "add",
-  "commit",
-  "status",
-  "log"
-]);
+function toNullProtoFrozen(entries) {
+  return Object.freeze(Object.assign(Object.create(null), entries));
+}
 
-/** @type {readonly string[]} */
-export const ALLOWED_SANDBOX_HELPERS = Object.freeze(["touch", "echo", "ls", "clear", "help"]);
+function cloneSnapshot(snapshot) {
+  return new Map(snapshot);
+}
 
-const SUPPORTED_GIT_SUBCOMMAND_SET = new Set(SUPPORTED_GIT_SUBCOMMANDS);
-const ALLOWED_SANDBOX_HELPER_SET = new Set(ALLOWED_SANDBOX_HELPERS);
-const INVALID_BRANCH_RE = /[\s~^:?*[\]\\]|\.\.|^\/|\/$|^@\{|\.$|\.lock$/;
+function toSortedSnapshot(snapshot) {
+  return new Map([...snapshot.entries()].sort(([left], [right]) => left.localeCompare(right)));
+}
 
-/**
- * Returns a sorted shallow copy of a string-to-string map.
- * @param {Record<string, string> | undefined | null} map
- * @returns {Record<string, string>}
- */
-function cloneStringMap(map) {
-  const result = {};
-  if (!map || typeof map !== "object") return result;
-  for (const key of Object.keys(map).sort()) {
-    const value = map[key];
-    if (typeof value === "string") {
-      result[key] = value;
+function toMap(value) {
+  if (value instanceof Map) {
+    return new Map(value);
+  }
+  if (Array.isArray(value)) {
+    return new Map(value);
+  }
+  if (value && typeof value === "object") {
+    return new Map(Object.entries(value));
+  }
+  return new Map();
+}
+
+function cloneHead(head) {
+  if (head && typeof head === "object" && !Array.isArray(head)) {
+    if (head.type === "detached") {
+      return {
+        type: "detached",
+        commitId: typeof head.commitId === "string" ? head.commitId : null
+      };
+    }
+    if (head.type === "branch" && typeof head.ref === "string" && head.ref.length > 0) {
+      return { type: "branch", ref: head.ref };
     }
   }
-  return result;
+  return { type: "branch", ref: DEFAULT_BRANCH };
 }
 
-/**
- * @param {Record<string, string | null> | undefined | null} branches
- * @returns {Record<string, string | null>}
- */
-function cloneBranchesMap(branches) {
-  const result = {};
-  if (!branches || typeof branches !== "object") return result;
-  for (const name of Object.keys(branches).sort()) {
-    const commitId = branches[name];
-    result[name] = typeof commitId === "string" ? commitId : null;
-  }
-  return result;
-}
-
-/**
- * @param {Record<string, { id?: string, message?: string, parents?: string[], snapshot?: Record<string, string> }> | undefined | null} commits
- * @returns {Record<string, { id: string, message: string, parents: string[], snapshot: Record<string, string> }>}
- */
-function cloneCommitsMap(commits) {
-  const result = {};
-  if (!commits || typeof commits !== "object") return result;
-  for (const id of Object.keys(commits)) {
-    const commit = commits[id];
-    if (!commit || typeof commit !== "object") continue;
-    result[id] = {
-      id: typeof commit.id === "string" ? commit.id : id,
-      message: typeof commit.message === "string" ? commit.message : "",
-      parents: Array.isArray(commit.parents)
-        ? commit.parents.filter((p) => typeof p === "string")
-        : [],
-      snapshot: cloneStringMap(commit.snapshot)
-    };
-  }
-  return result;
-}
-
-/**
- * @param {{ type?: string, ref?: string, commitId?: string | null } | undefined | null} head
- * @returns {{ type: "branch", ref: string } | { type: "detached", commitId: string | null }}
- */
-function cloneHead(head) {
-  if (head && typeof head === "object" && head.type === "detached") {
-    return {
-      type: "detached",
-      commitId: typeof head.commitId === "string" ? head.commitId : null
-    };
-  }
+function cloneCommit(id, commit) {
   return {
-    type: "branch",
-    ref: head && typeof head === "object" && typeof head.ref === "string" ? head.ref : "main"
+    ...commit,
+    id: typeof commit.id === "string" && commit.id.length > 0 ? commit.id : id,
+    message: typeof commit.message === "string" ? commit.message : "",
+    parents: Array.isArray(commit.parents)
+      ? commit.parents.filter((parent) => typeof parent === "string")
+      : [],
+    snapshot: toSortedSnapshot(toMap(commit.snapshot))
+  };
+}
+
+function cloneStashEntry(entry) {
+  return {
+    ...entry,
+    head: entry.head ? cloneHead(entry.head) : null,
+    workingTree: cloneSnapshot(toMap(entry.workingTree)),
+    index: cloneSnapshot(toMap(entry.index))
+  };
+}
+
+function makeDefaultState() {
+  return {
+    initialized: false,
+    workingTree: new Map(),
+    index: new Map(),
+    commits: new Map(),
+    branches: new Map(),
+    head: { type: "branch", ref: DEFAULT_BRANCH },
+    stash: [],
+    remotes: new Map(),
+    history: []
   };
 }
 
 /**
- * @param {Record<string, string>} a
- * @param {Record<string, string>} b
- * @returns {boolean}
+ * Create a normalized, deterministic repository state object.
+ * @param {object} [initialState]
  */
-function mapsEqual(a, b) {
-  const keysA = Object.keys(a);
-  const keysB = Object.keys(b);
-  if (keysA.length !== keysB.length) return false;
-  for (const key of keysA) {
-    if (!Object.hasOwn(b, key) || a[key] !== b[key]) {
+export function createRepoState(initialState = {}) {
+  const state = makeDefaultState();
+  if (!initialState || typeof initialState !== "object" || Array.isArray(initialState)) {
+    return state;
+  }
+
+  state.initialized = initialState.initialized === true;
+  state.workingTree = cloneSnapshot(toMap(initialState.workingTree));
+  state.index = cloneSnapshot(toMap(initialState.index));
+
+  const commits = new Map();
+  for (const [id, commit] of toMap(initialState.commits)) {
+    if (typeof id === "string" && commit && typeof commit === "object" && !Array.isArray(commit)) {
+      commits.set(id, cloneCommit(id, commit));
+    }
+  }
+  state.commits = commits;
+
+  state.branches = toMap(initialState.branches);
+  state.head = cloneHead(initialState.head);
+  state.stash = Array.isArray(initialState.stash)
+    ? initialState.stash
+        .filter((entry) => entry && typeof entry === "object" && !Array.isArray(entry))
+        .map(cloneStashEntry)
+    : [];
+  state.remotes = toMap(initialState.remotes);
+  state.history = Array.isArray(initialState.history)
+    ? initialState.history.filter((entry) => typeof entry === "string")
+    : [];
+  return state;
+}
+
+/**
+ * Return a deep independent clone of a repository state.
+ * @param {object} state
+ */
+export function cloneRepoState(state) {
+  return createRepoState(state);
+}
+
+function tokenize(input) {
+  const tokens = [];
+  let token = "";
+  let quote = null;
+  let tokenStarted = false;
+
+  for (const character of input) {
+    if (quote) {
+      if (character === quote) {
+        quote = null;
+      } else {
+        token += character;
+      }
+      tokenStarted = true;
+      continue;
+    }
+
+    if (character === '"' || character === "'") {
+      quote = character;
+      tokenStarted = true;
+    } else if (/\s/.test(character)) {
+      if (tokenStarted) {
+        tokens.push(token);
+        token = "";
+        tokenStarted = false;
+      }
+    } else {
+      token += character;
+      tokenStarted = true;
+    }
+  }
+
+  if (quote) {
+    return null;
+  }
+  if (tokenStarted) {
+    tokens.push(token);
+  }
+  return tokens;
+}
+
+function result(state, ok, output, explanation, changed = false) {
+  return { state, ok, output, explanation, changed };
+}
+
+function requireInitialized(state) {
+  return state.initialized ? null : "Not a Git repository. Run `git init` first.";
+}
+
+function headCommitId(state) {
+  if (state.head.type === "detached") {
+    return state.head.commitId ?? null;
+  }
+  return state.branches.get(state.head.ref) ?? null;
+}
+
+function headSnapshot(state) {
+  const commitId = headCommitId(state);
+  return commitId ? state.commits.get(commitId)?.snapshot ?? new Map() : new Map();
+}
+
+function snapshotsEqual(left, right) {
+  if (left.size !== right.size) {
+    return false;
+  }
+  for (const [path, contents] of left) {
+    if (!right.has(path) || right.get(path) !== contents) {
       return false;
     }
   }
   return true;
 }
 
-/**
- * Creates a normalized, deterministic repository state.
- * @param {Partial<ReturnType<typeof createRepoState>>} [initialState]
- */
-export function createRepoState(initialState = {}) {
-  const src = initialState && typeof initialState === "object" ? initialState : {};
-  const initialized = Boolean(src.initialized);
-  const head = cloneHead(src.head);
-
-  let branches = cloneBranchesMap(src.branches);
-  if (initialized && Object.keys(branches).length === 0 && head.type === "branch") {
-    branches = { [head.ref]: null };
-  }
-
-  return {
-    initialized,
-    workingTree: cloneStringMap(src.workingTree),
-    index: cloneStringMap(src.index),
-    commits: cloneCommitsMap(src.commits),
-    branches,
-    head,
-    history: Array.isArray(src.history) ? src.history.filter((cmd) => typeof cmd === "string") : []
-  };
-}
-
-/**
- * Returns an independent deep clone of a repository state.
- * @param {ReturnType<typeof createRepoState>} state
- */
-export function cloneRepoState(state) {
-  return createRepoState(state);
-}
-
-/**
- * Returns the commit ID currently referenced by HEAD, or null on an unborn branch.
- * @param {ReturnType<typeof createRepoState>} state
- * @returns {string | null}
- */
-export function getHeadCommitId(state) {
-  if (!state || !state.initialized) return null;
-  if (state.head.type === "detached") {
-    return state.head.commitId ?? null;
-  }
-  return state.branches[state.head.ref] ?? null;
-}
-
-/**
- * Generates the next deterministic commit ID (`c000001`, `c000002`, ...).
- * @param {ReturnType<typeof createRepoState>} state
- * @returns {string}
- */
-function nextCommitId(state) {
-  const keys = Object.keys(state?.commits ?? {});
-  let maxNum = keys.length;
-  for (const id of keys) {
-    const match = /^c(\d+)$/.exec(id);
-    if (match) {
-      const parsed = Number.parseInt(match[1], 10);
-      if (parsed > maxNum) maxNum = parsed;
-    }
-  }
-  return `c${String(maxNum + 1).padStart(6, "0")}`;
-}
-
-/**
- * @param {ReturnType<typeof createRepoState>} state
- * @returns {Record<string, string>}
- */
-function getHeadSnapshot(state) {
-  const commitId = getHeadCommitId(state);
-  if (!commitId || !state.commits[commitId]) return {};
-  return cloneStringMap(state.commits[commitId].snapshot);
-}
-
-/**
- * Normalizes a workspace-relative file path and rejects path traversal.
- * @param {string} rawPath
- * @returns {string | null}
- */
-export function normalizeFilePath(rawPath) {
-  if (typeof rawPath !== "string") return null;
-  let cleaned = rawPath.trim().replace(/\\/g, "/");
-  while (cleaned.startsWith("./")) {
-    cleaned = cleaned.slice(2);
-  }
-  if (!cleaned || cleaned.startsWith("/") || cleaned.endsWith("/")) return null;
-  const segments = cleaned.split("/");
-  if (segments.some((seg) => !seg || seg === "." || seg === ".." || seg === ".git")) {
-    return null;
-  }
-  return cleaned;
-}
-
-/**
- * Tokenizes a command string, preserving quoted values and flagging unquoted shell operators.
- * @param {string} rawInput
- * @returns {{ ok: true, tokens: Array<{ value: string, quoted: boolean }>, raw: string } | { ok: false, error: string, explanation: string }}
- */
-export function parseCommand(rawInput) {
-  if (typeof rawInput !== "string") {
-    return {
-      ok: false,
-      error: "Invalid command input.",
-      explanation: "Provide a command string such as 'git status' or 'help'."
-    };
-  }
-
-  const trimmed = rawInput.trim();
-  if (!trimmed) {
-    return {
-      ok: false,
-      error: "No command entered.",
-      explanation: "Type a Git command or sandbox helper such as 'help' or 'git status'."
-    };
-  }
-
-  /** @type {Array<{ value: string, quoted: boolean }>} */
-  const tokens = [];
-  let current = "";
-  let inToken = false;
-  let tokenQuoted = false;
-  let quoteChar = null;
-
-  for (let i = 0; i < trimmed.length; i += 1) {
-    const ch = trimmed[i];
-    const next = trimmed[i + 1] ?? "";
-
-    if (quoteChar !== null) {
-      if (ch === "\\" && quoteChar === '"' && i + 1 < trimmed.length) {
-        current += trimmed[i + 1];
-        i += 1;
-        continue;
-      }
-      if (ch === quoteChar) {
-        quoteChar = null;
-        continue;
-      }
-      current += ch;
-      continue;
-    }
-
-    if (ch === "'" || ch === '"') {
-      quoteChar = ch;
-      inToken = true;
-      tokenQuoted = true;
-      continue;
-    }
-
-    if (/\s/.test(ch)) {
-      if (inToken) {
-        tokens.push({ value: current, quoted: tokenQuoted });
-        current = "";
-        inToken = false;
-        tokenQuoted = false;
-      }
-      continue;
-    }
-
-    if (
-      ch === ";" ||
-      ch === "|" ||
-      ch === "&" ||
-      ch === "`" ||
-      ch === "<" ||
-      (ch === "$" && next === "(")
-    ) {
-      return {
-        ok: false,
-        error: `Unsupported shell syntax near '${ch === "$" ? "$(" : ch}'.`,
-        explanation:
-          "The simulator executes one allowlisted command at a time and does not run shell chaining or subshells."
-      };
-    }
-
-    if (ch === ">") {
-      if (inToken) {
-        tokens.push({ value: current, quoted: tokenQuoted });
-        current = "";
-        inToken = false;
-        tokenQuoted = false;
-      }
-      if (next === ">") {
-        tokens.push({ value: ">>", quoted: false });
-        i += 1;
-      } else {
-        tokens.push({ value: ">", quoted: false });
-      }
-      continue;
-    }
-
-    current += ch;
-    inToken = true;
-  }
-
-  if (quoteChar !== null) {
-    return {
-      ok: false,
-      error: "Syntax error: unterminated quote.",
-      explanation: "Close all single or double quotes before running the command."
-    };
-  }
-
-  if (inToken) {
-    tokens.push({ value: current, quoted: tokenQuoted });
-  }
-
-  return { ok: true, tokens, raw: trimmed };
-}
-
-/**
- * Checks whether a command string belongs to the simulator's supported allowlist.
- * @param {string} rawInput
- * @returns {boolean}
- */
-export function isAllowlistedCommand(rawInput) {
-  const parsed = parseCommand(rawInput);
-  if (!parsed.ok || parsed.tokens.length === 0) return false;
-  const cmd = parsed.tokens[0].value;
-  if (cmd === "git") {
-    return parsed.tokens.length >= 2 && SUPPORTED_GIT_SUBCOMMAND_SET.has(parsed.tokens[1].value);
-  }
-  return ALLOWED_SANDBOX_HELPER_SET.has(cmd);
-}
-
-function failResult(state, output, explanation) {
-  return { state, ok: false, output, explanation, changed: false };
-}
-
-function okResult(state, output, explanation, changed) {
-  return { state, ok: true, output, explanation, changed };
-}
-
-function requireInitialized(state) {
-  if (state.initialized) return null;
-  return failResult(
-    state,
-    "fatal: not a git repository (or any of the parent directories): .git",
-    "Initialize a repository with 'git init' before running other Git commands."
+function isClean(state) {
+  return (
+    snapshotsEqual(state.workingTree, state.index) &&
+    snapshotsEqual(state.index, headSnapshot(state))
   );
 }
 
-/**
- * Computes structured staged, unstaged, and untracked file diffs for a repository state.
- * @param {ReturnType<typeof createRepoState>} state
- * @returns {{
- *   staged: Array<{ status: "new file" | "modified" | "deleted", code: "A" | "M" | "D", path: string }>,
- *   unstaged: Array<{ status: "modified" | "deleted", code: "M" | "D", path: string }>,
- *   untracked: string[]
- * }}
- */
-export function getRepoDiffSummary(state) {
-  const headSnapshot = getHeadSnapshot(state);
+function normalizePath(rawPath) {
+  if (typeof rawPath !== "string" || rawPath.length === 0 || rawPath.includes("\0")) {
+    return null;
+  }
+  if (rawPath.startsWith("/") || rawPath.startsWith("\\") || /^[A-Za-z]:/.test(rawPath)) {
+    return null;
+  }
+  const slashPath = rawPath.replaceAll("\\", "/");
+  if (slashPath.endsWith("/")) {
+    return null;
+  }
+
+  const normalized = [];
+  for (const segment of slashPath.split("/")) {
+    if (segment === "" || segment === "..") {
+      return null;
+    }
+    if (segment === ".") {
+      continue;
+    }
+    normalized.push(segment);
+  }
+  return normalized.length > 0 ? normalized.join("/") : null;
+}
+
+function isValidBranchName(name) {
+  if (typeof name !== "string" || name.length === 0) {
+    return false;
+  }
+  if (name === "HEAD" || !/^[A-Za-z0-9._/-]+$/.test(name)) {
+    return false;
+  }
+  if (
+    name.startsWith("-") ||
+    name.startsWith("/") ||
+    name.startsWith(".") ||
+    name.endsWith("/") ||
+    name.endsWith(".") ||
+    name.endsWith(".lock")
+  ) {
+    return false;
+  }
+  if (name.includes("..") || name.includes("//") || name.includes("/.")) {
+    return false;
+  }
+  return true;
+}
+
+function isValidRemoteName(name) {
+  return isValidBranchName(name);
+}
+
+function nextCommitId(commits) {
+  let maxSequence = commits.size;
+  for (const id of commits.keys()) {
+    const match = COMMIT_ID_PATTERN.exec(id);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (parsed > maxSequence) {
+        maxSequence = parsed;
+      }
+    }
+  }
+  let sequence = maxSequence + 1;
+  let id = `c${String(sequence).padStart(6, "0")}`;
+  while (commits.has(id)) {
+    sequence += 1;
+    id = `c${String(sequence).padStart(6, "0")}`;
+  }
+  return id;
+}
+
+function runInit(state) {
+  if (state.initialized) {
+    return result(
+      state,
+      true,
+      "Reinitialized existing repository.",
+      "The repository is already initialized."
+    );
+  }
+  state.initialized = true;
+  state.branches.set(DEFAULT_BRANCH, null);
+  state.head = { type: "branch", ref: DEFAULT_BRANCH };
+  return result(
+    state,
+    true,
+    `Initialized empty repository on branch '${DEFAULT_BRANCH}'.`,
+    "Repository initialized.",
+    true
+  );
+}
+
+function runStatus(state) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(state, false, notInitialized, "Initialize a repository before checking its status.");
+  }
+
+  const headId = headCommitId(state);
+  const headSnap = headSnapshot(state);
   const staged = [];
   const unstaged = [];
   const untracked = [];
+  const allPaths = [
+    ...new Set([...headSnap.keys(), ...state.index.keys(), ...state.workingTree.keys()])
+  ].sort((left, right) => left.localeCompare(right));
 
-  const indexAndHead = new Set([...Object.keys(headSnapshot), ...Object.keys(state.index)]);
-  for (const filePath of [...indexAndHead].sort()) {
-    const inHead = Object.hasOwn(headSnapshot, filePath);
-    const inIndex = Object.hasOwn(state.index, filePath);
-    if (!inHead && inIndex) {
-      staged.push({ status: "new file", code: "A", path: filePath });
-    } else if (inHead && !inIndex) {
-      staged.push({ status: "deleted", code: "D", path: filePath });
-    } else if (inHead && inIndex && headSnapshot[filePath] !== state.index[filePath]) {
-      staged.push({ status: "modified", code: "M", path: filePath });
+  for (const path of allPaths) {
+    const headHas = headSnap.has(path);
+    const indexHas = state.index.has(path);
+    const worktreeHas = state.workingTree.has(path);
+    const headValue = headSnap.get(path);
+    const indexValue = state.index.get(path);
+    const worktreeValue = state.workingTree.get(path);
+
+    if (!headHas && indexHas) {
+      staged.push(`  new file:   ${path}`);
+    } else if (headHas && !indexHas) {
+      staged.push(`  deleted:    ${path}`);
+    } else if (headHas && indexHas && headValue !== indexValue) {
+      staged.push(`  modified:   ${path}`);
+    }
+
+    if (!indexHas && worktreeHas) {
+      untracked.push(`  ${path}`);
+    } else if (indexHas && !worktreeHas) {
+      unstaged.push(`  deleted:    ${path}`);
+    } else if (indexHas && worktreeHas && indexValue !== worktreeValue) {
+      unstaged.push(`  modified:   ${path}`);
     }
   }
 
-  const workAndIndex = new Set([...Object.keys(state.index), ...Object.keys(state.workingTree)]);
-  for (const filePath of [...workAndIndex].sort()) {
-    const inIndex = Object.hasOwn(state.index, filePath);
-    const inWork = Object.hasOwn(state.workingTree, filePath);
-    if (!inIndex && inWork) {
-      untracked.push(filePath);
-    } else if (inIndex && !inWork) {
-      unstaged.push({ status: "deleted", code: "D", path: filePath });
-    } else if (inIndex && inWork && state.index[filePath] !== state.workingTree[filePath]) {
-      unstaged.push({ status: "modified", code: "M", path: filePath });
-    }
+  const lines = [
+    state.head.type === "branch"
+      ? `On branch ${state.head.ref}`
+      : headId
+        ? `HEAD detached at ${headId}`
+        : "HEAD detached"
+  ];
+
+  if (!headId) {
+    lines.push("", "No commits yet");
   }
 
-  return { staged, unstaged, untracked };
+  if (staged.length === 0 && unstaged.length === 0 && untracked.length === 0) {
+    lines.push(
+      "",
+      headId
+        ? "nothing to commit, working tree clean"
+        : 'nothing to commit (create/copy files and use "git add" to track)'
+    );
+  } else {
+    if (staged.length > 0) {
+      lines.push("", "Changes to be committed:", ...staged);
+    }
+    if (unstaged.length > 0) {
+      lines.push("", "Changes not staged for commit:", ...unstaged);
+    }
+    if (untracked.length > 0) {
+      lines.push("", "Untracked files:", ...untracked);
+    }
+  }
+  return result(state, true, lines.join("\n"), "Compared the working tree and index with HEAD.");
 }
 
-/**
- * Collapses untracked files into directory entries when no tracked file lives under that directory,
- * matching default `git status` untracked output.
- * @param {string[]} untrackedFiles
- * @param {Record<string, string>} index
- * @returns {string[]}
- */
-function collapseUntrackedDirectories(untrackedFiles, index) {
-  const trackedDirs = new Set();
-  for (const trackedPath of Object.keys(index)) {
-    const parts = trackedPath.split("/");
-    for (let i = 1; i < parts.length; i += 1) {
-      trackedDirs.add(parts.slice(0, i).join("/"));
-    }
+function runAdd(state, paths) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(state, false, notInitialized, "Initialize a repository before staging files.");
+  }
+  if (paths.length === 0) {
+    return result(state, false, "Nothing specified, nothing added.", "Specify one or more paths to stage.");
   }
 
-  const displaySet = new Set();
-  for (const filePath of untrackedFiles) {
-    const parts = filePath.split("/");
-    let collapsed = filePath;
-    for (let i = 1; i < parts.length; i += 1) {
-      const dirPrefix = parts.slice(0, i).join("/");
-      if (!trackedDirs.has(dirPrefix)) {
-        collapsed = `${dirPrefix}/`;
-        break;
-      }
+  const stageAll = paths.includes(".") || paths.includes("./");
+  const normalizedPaths = [];
+  for (const rawPath of paths) {
+    if (rawPath === "." || rawPath === "./") {
+      continue;
     }
-    displaySet.add(collapsed);
-  }
-  return [...displaySet].sort();
-}
-
-function formatStatusLabel(status) {
-  return `${status}:`.padEnd(12, " ");
-}
-
-/**
- * Handler for `git init`.
- * @param {ReturnType<typeof createRepoState>} state
- * @param {string[]} args
- */
-function handleGitInit(state, args) {
-  let initialBranch = "main";
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i];
-    if (arg === "-b" || arg === "--initial-branch") {
-      const next = args[i + 1];
-      if (!next || next.startsWith("-") || INVALID_BRANCH_RE.test(next)) {
-        return failResult(
-          state,
-          `fatal: '${next ?? ""}' is not a valid branch name`,
-          "Provide a valid branch name after '-b'."
-        );
-      }
-      initialBranch = next;
-      i += 1;
-    } else if (arg.startsWith("--initial-branch=")) {
-      const val = arg.slice("--initial-branch=".length);
-      if (!val || INVALID_BRANCH_RE.test(val)) {
-        return failResult(
-          state,
-          `fatal: '${val}' is not a valid branch name`,
-          "Provide a valid branch name for '--initial-branch='."
-        );
-      }
-      initialBranch = val;
-    } else {
-      return failResult(
+    const normalized = normalizePath(rawPath);
+    if (!normalized) {
+      return result(
         state,
-        `error: unsupported init argument '${arg}'`,
-        "Run 'git init' or 'git init -b <branch>'."
+        false,
+        "Invalid file path.",
+        "Paths must be relative and cannot traverse parent directories."
       );
     }
+    normalizedPaths.push(normalized);
   }
 
-  if (state.initialized) {
-    return okResult(
-      state,
-      "Reinitialized existing Git repository in .git/",
-      "The repository is already initialized; existing branches, commits, and files remain intact.",
-      false
-    );
+  if (!stageAll) {
+    for (const path of normalizedPaths) {
+      if (!state.workingTree.has(path) && !state.index.has(path)) {
+        return result(
+          state,
+          false,
+          `fatal: pathspec '${path}' did not match any files`,
+          "Create the file in the working tree or check the path spelling."
+        );
+      }
+    }
   }
 
-  state.initialized = true;
-  state.head = { type: "branch", ref: initialBranch };
-  if (Object.keys(state.branches).length === 0) {
-    state.branches = { [initialBranch]: null };
+  const selectedPaths = stageAll
+    ? new Set([...state.index.keys(), ...state.workingTree.keys()])
+    : new Set(normalizedPaths);
+
+  let changedCount = 0;
+  for (const path of selectedPaths) {
+    if (state.workingTree.has(path)) {
+      const nextContents = state.workingTree.get(path);
+      if (!state.index.has(path) || state.index.get(path) !== nextContents) {
+        state.index.set(path, nextContents);
+        changedCount += 1;
+      }
+    } else if (state.index.delete(path)) {
+      changedCount += 1;
+    }
   }
 
-  return okResult(
+  const changed = changedCount > 0;
+  const output = changed ? `Staged ${changedCount} path(s).` : "No changes added to the index.";
+  return result(
     state,
-    `Initialized empty Git repository in .git/ (branch: ${initialBranch})`,
-    `Created repository metadata and set HEAD to the '${initialBranch}' branch.`,
-    true
-  );
-}
-
-/**
- * Handler for `git add`.
- * @param {ReturnType<typeof createRepoState>} state
- * @param {string[]} args
- */
-function handleGitAdd(state, args) {
-  const uninit = requireInitialized(state);
-  if (uninit) return uninit;
-
-  if (args.length === 0) {
-    return okResult(
-      state,
-      "Nothing specified, nothing added.",
-      "Specify a file path or use 'git add .' to stage all changes.",
-      false
-    );
-  }
-
-  const before = cloneStringMap(state.index);
-
-  if (args.includes(".") || args.includes("-A") || args.includes("--all")) {
-    for (const arg of args) {
-      if (arg !== "." && arg !== "-A" && arg !== "--all") {
-        return failResult(
-          state,
-          `error: unsupported add argument '${arg}' alongside '${args.find((a) => a === "." || a === "-A" || a === "--all")}'`,
-          "Use 'git add .' or pass explicit file paths."
-        );
-      }
-    }
-    state.index = cloneStringMap(state.workingTree);
-    const changed = !mapsEqual(before, state.index);
-    return okResult(
-      state,
-      changed ? "Staged all workspace changes." : "Working tree already matches index.",
-      "Updated the staging area (index) to match all files in the working tree.",
-      changed
-    );
-  }
-
-  if (args.length === 1 && (args[0] === "-u" || args[0] === "--update")) {
-    for (const trackedPath of Object.keys(state.index)) {
-      if (Object.hasOwn(state.workingTree, trackedPath)) {
-        state.index[trackedPath] = state.workingTree[trackedPath];
-      } else {
-        delete state.index[trackedPath];
-      }
-    }
-    state.index = cloneStringMap(state.index);
-    const changed = !mapsEqual(before, state.index);
-    return okResult(
-      state,
-      changed ? "Updated tracked files in the index." : "All tracked files already match index.",
-      "Staged modifications and deletions for already-tracked files.",
-      changed
-    );
-  }
-
-  // Validate all pathspecs atomically before mutating state.index, matching real Git.
-  const resolvedPaths = [];
-  for (const rawArg of args) {
-    if (rawArg.startsWith("-")) {
-      return failResult(
-        state,
-        `error: unknown option '${rawArg}'`,
-        "Pass file paths or '.' to 'git add'."
-      );
-    }
-    const trimmedArg = rawArg.trim();
-    const hadTrailingSlash = /[\\/]+$/.test(trimmedArg);
-    const pathCandidate = hadTrailingSlash ? trimmedArg.replace(/[\\/]+$/, "") : trimmedArg;
-    const filePath = normalizeFilePath(pathCandidate);
-    if (!filePath) {
-      return failResult(
-        state,
-        `fatal: pathspec '${rawArg}' did not match any files`,
-        "Use valid workspace-relative file paths."
-      );
-    }
-
-    const inWork = !hadTrailingSlash && Object.hasOwn(state.workingTree, filePath);
-    const inIndex = !hadTrailingSlash && Object.hasOwn(state.index, filePath);
-    const prefix = `${filePath}/`;
-    const dirMatchesWork = Object.keys(state.workingTree).some((p) => p.startsWith(prefix));
-    const dirMatchesIndex = Object.keys(state.index).some((p) => p.startsWith(prefix));
-
-    if (!inWork && !inIndex && !dirMatchesWork && !dirMatchesIndex) {
-      return failResult(
-        state,
-        `fatal: pathspec '${rawArg}' did not match any files`,
-        `Create '${filePath}' first before staging it.`
-      );
-    }
-
-    if (dirMatchesWork || dirMatchesIndex) {
-      for (const p of Object.keys(state.workingTree)) {
-        if (p.startsWith(prefix)) resolvedPaths.push(p);
-      }
-      for (const p of Object.keys(state.index)) {
-        if (p.startsWith(prefix)) resolvedPaths.push(p);
-      }
-    } else {
-      resolvedPaths.push(filePath);
-    }
-  }
-
-  for (const filePath of resolvedPaths) {
-    if (Object.hasOwn(state.workingTree, filePath)) {
-      state.index[filePath] = state.workingTree[filePath];
-    } else {
-      delete state.index[filePath];
-    }
-  }
-
-  state.index = cloneStringMap(state.index);
-  const changed = !mapsEqual(before, state.index);
-  return okResult(
-    state,
-    changed ? `Staged: ${args.join(", ")}` : "No new changes to stage.",
-    "Copied the specified file snapshots from the working tree into the staging area (index).",
+    true,
+    output,
+    changed
+      ? "The index now contains the selected working-tree contents."
+      : "The selected paths already match the index.",
     changed
   );
 }
 
-/**
- * Handler for `git status`.
- * @param {ReturnType<typeof createRepoState>} state
- * @param {string[]} args
- */
-function handleGitStatus(state, args) {
-  const uninit = requireInitialized(state);
-  if (uninit) return uninit;
-
-  let shortMode = false;
-  let untrackedMode = "normal";
-
-  for (const arg of args) {
-    if (arg === "-s" || arg === "--short" || arg === "--porcelain" || arg === "--porcelain=v1") {
-      shortMode = true;
-    } else if (arg === "-u" || arg === "-uall" || arg === "--untracked-files=all") {
-      untrackedMode = "all";
-    } else if (arg === "-unormal" || arg === "--untracked-files=normal") {
-      untrackedMode = "normal";
-    } else if (arg === "-uno" || arg === "--untracked-files=no") {
-      untrackedMode = "no";
-    } else {
-      return failResult(
-        state,
-        `error: unknown option '${arg}'`,
-        "Run 'git status', 'git status -s', or 'git status -uall'."
-      );
-    }
+function runCommit(state, message) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(state, false, notInitialized, "Initialize a repository before committing.");
   }
-
-  const { staged, unstaged, untracked } = getRepoDiffSummary(state);
-  const untrackedDisplay =
-    untrackedMode === "no"
-      ? []
-      : untrackedMode === "all"
-        ? untracked
-        : collapseUntrackedDirectories(untracked, state.index);
-
-  if (shortMode) {
-    const stagedMap = new Map(staged.map((item) => [item.path, item.code]));
-    const unstagedMap = new Map(unstaged.map((item) => [item.path, item.code]));
-    const trackedPaths = new Set([...stagedMap.keys(), ...unstagedMap.keys()]);
-    const shortLines = [];
-
-    for (const filePath of [...trackedPaths].sort()) {
-      const x = stagedMap.get(filePath) ?? " ";
-      const y = unstagedMap.get(filePath) ?? " ";
-      shortLines.push(`${x}${y} ${filePath}`);
-    }
-    for (const entry of untrackedDisplay) {
-      shortLines.push(`?? ${entry}`);
-    }
-
-    return okResult(
+  if (!message?.trim()) {
+    return result(
       state,
-      shortLines.join("\n"),
-      "Reported concise working tree and staging index status.",
-      false
+      false,
+      "Aborting commit: empty commit message.",
+      "Provide a non-empty message with `-m`."
     );
   }
-
-  const headCommitId = getHeadCommitId(state);
-  const lines = [];
-  if (state.head.type === "branch") {
-    lines.push(`On branch ${state.head.ref}`);
-  } else {
-    lines.push(`HEAD detached at ${state.head.commitId ?? "(none)"}`);
+  if (snapshotsEqual(state.index, headSnapshot(state))) {
+    return result(state, false, "nothing to commit", "Stage at least one change before committing.");
   }
 
-  if (!headCommitId) {
-    lines.push("");
-    lines.push("No commits yet");
-  }
-
-  if (staged.length > 0) {
-    lines.push("");
-    lines.push("Changes to be committed:");
-    for (const item of staged) {
-      lines.push(`\t${formatStatusLabel(item.status)}${item.path}`);
-    }
-  }
-
-  if (unstaged.length > 0) {
-    lines.push("");
-    lines.push("Changes not staged for commit:");
-    for (const item of unstaged) {
-      lines.push(`\t${formatStatusLabel(item.status)}${item.path}`);
-    }
-  }
-
-  if (untrackedDisplay.length > 0) {
-    lines.push("");
-    lines.push("Untracked files:");
-    for (const item of untrackedDisplay) {
-      lines.push(`\t${item}`);
-    }
-  }
-
-  if (staged.length === 0) {
-    lines.push("");
-    if (unstaged.length === 0 && untrackedDisplay.length === 0) {
-      lines.push(
-        headCommitId
-          ? "nothing to commit, working tree clean"
-          : 'nothing to commit (create/copy files and use "git add" to track)'
-      );
-    } else if (unstaged.length > 0) {
-      lines.push('no changes added to commit (use "git add" and/or "git commit -a")');
-    } else {
-      lines.push('nothing added to commit but untracked files present (use "git add" to track)');
-    }
-  }
-
-  return okResult(
-    state,
-    lines.join("\n"),
-    "Reported the current branch/HEAD and compared the working tree, staging index, and last commit.",
-    false
-  );
-}
-
-/**
- * Handler for `git commit`.
- * @param {ReturnType<typeof createRepoState>} state
- * @param {string[]} args
- */
-function handleGitCommit(state, args) {
-  const uninit = requireInitialized(state);
-  if (uninit) return uninit;
-
-  let stageTracked = false;
-  let allowEmpty = false;
-  const messages = [];
-
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i];
-    if (arg === "-a" || arg === "--all") {
-      stageTracked = true;
-    } else if (arg === "--allow-empty") {
-      allowEmpty = true;
-    } else if (arg === "-am") {
-      stageTracked = true;
-      if (i + 1 >= args.length) {
-        return failResult(
-          state,
-          "error: switch `m' requires a value",
-          "Provide a commit message after '-am'."
-        );
-      }
-      messages.push(args[i + 1]);
-      i += 1;
-    } else if (arg === "-m" || arg === "--message") {
-      if (i + 1 >= args.length) {
-        return failResult(
-          state,
-          "error: switch `m' requires a value",
-          "Provide a commit message after '-m'."
-        );
-      }
-      messages.push(args[i + 1]);
-      i += 1;
-    } else if (arg.startsWith("--message=")) {
-      messages.push(arg.slice("--message=".length));
-    } else {
-      return failResult(
-        state,
-        `error: unsupported option or argument '${arg}'`,
-        "Use 'git commit -m \"Your message\"' (optionally with '-a') to create a commit."
-      );
-    }
-  }
-
-  if (messages.length === 0) {
-    return failResult(
-      state,
-      "error: commit requires a message via -m \"<message>\"",
-      "Provide a commit message using 'git commit -m \"Describe your change\"'."
-    );
-  }
-
-  const fullMessage = messages
-    .map((m) => m.trim())
-    .filter(Boolean)
-    .join("\n\n");
-
-  if (!fullMessage) {
-    return failResult(
-      state,
-      "Aborting commit due to empty commit message.",
-      "Provide a non-empty commit message."
-    );
-  }
-
-  if (stageTracked) {
-    const nextIndex = cloneStringMap(state.index);
-    for (const trackedPath of Object.keys(state.index)) {
-      if (Object.hasOwn(state.workingTree, trackedPath)) {
-        nextIndex[trackedPath] = state.workingTree[trackedPath];
-      } else {
-        delete nextIndex[trackedPath];
-      }
-    }
-    state.index = cloneStringMap(nextIndex);
-  }
-
-  const headCommitId = getHeadCommitId(state);
-  const headSnapshot = getHeadSnapshot(state);
-
-  if (!allowEmpty && mapsEqual(state.index, headSnapshot)) {
-    const { unstaged, untracked } = getRepoDiffSummary(state);
-    const branchLine =
-      state.head.type === "branch"
-        ? `On branch ${state.head.ref}`
-        : `HEAD detached at ${headCommitId ?? "(none)"}`;
-    let detail;
-    if (unstaged.length > 0) {
-      detail = 'no changes added to commit (use "git add" and/or "git commit -a")';
-    } else if (untracked.length > 0) {
-      detail = 'nothing added to commit but untracked files present (use "git add" to track)';
-    } else {
-      detail = headCommitId
-        ? "nothing to commit, working tree clean"
-        : 'nothing to commit (create/copy files and use "git add" to track)';
-    }
-    return failResult(
-      state,
-      `${branchLine}\n${detail}`,
-      "Stage at least one change with 'git add' before creating a commit."
-    );
-  }
-
-  const id = nextCommitId(state);
-  const subject = fullMessage.split(/\r?\n/, 1)[0];
-  const parents = headCommitId ? [headCommitId] : [];
-
-  state.commits[id] = {
+  const id = nextCommitId(state.commits);
+  const parent = headCommitId(state);
+  const commit = {
     id,
-    message: fullMessage,
-    parents,
-    snapshot: cloneStringMap(state.index)
+    message,
+    parents: parent ? [parent] : [],
+    snapshot: toSortedSnapshot(state.index)
   };
-
+  state.commits.set(id, commit);
   if (state.head.type === "branch") {
-    state.branches[state.head.ref] = id;
-    state.branches = cloneBranchesMap(state.branches);
+    state.branches.set(state.head.ref, id);
   } else {
     state.head = { type: "detached", commitId: id };
   }
-
-  const location = state.head.type === "branch" ? state.head.ref : "detached HEAD";
-  const rootLabel = headCommitId ? "" : " (root-commit)";
-  return okResult(
+  return result(
     state,
-    `[${location}${rootLabel} ${id}] ${subject}`,
-    `Recorded commit ${id} from the staging index and advanced ${location}.`,
+    true,
+    `[${id}] ${message}`,
+    "Created a deterministic commit from the staged snapshot.",
     true
   );
 }
 
-/**
- * Handler for `git log`.
- * @param {ReturnType<typeof createRepoState>} state
- * @param {string[]} args
- */
-function handleGitLog(state, args) {
-  const uninit = requireInitialized(state);
-  if (uninit) return uninit;
+function formatCommitDecorations(state, commitId) {
+  const labels = [];
+  const headId = headCommitId(state);
+  const branchNames = [...state.branches.entries()]
+    .filter(([, targetId]) => targetId === commitId)
+    .map(([name]) => name)
+    .sort((left, right) => left.localeCompare(right));
 
-  let oneline = false;
-  let decorate = false;
-  let maxCount = Infinity;
-
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i];
-    if (arg === "--oneline") {
-      oneline = true;
-    } else if (arg === "--decorate" || arg === "--decorate=short") {
-      decorate = true;
-    } else if (arg === "--no-decorate") {
-      decorate = false;
-    } else if (arg === "-n" || arg === "--max-count") {
-      const rawCount = args[i + 1] ?? "";
-      if (!/^\d+$/.test(rawCount)) {
-        return failResult(
-          state,
-          `fatal: invalid count '${rawCount}'`,
-          "Pass a non-negative integer after '-n'."
-        );
-      }
-      maxCount = Number(rawCount);
-      i += 1;
-    } else if (arg.startsWith("--max-count=")) {
-      const rawCount = arg.slice("--max-count=".length);
-      if (!/^\d+$/.test(rawCount)) {
-        return failResult(state, `fatal: invalid count '${arg}'`, "Pass a non-negative integer.");
-      }
-      maxCount = Number(rawCount);
-    } else if (/^-\d+$/.test(arg)) {
-      maxCount = Number.parseInt(arg.slice(1), 10);
-    } else {
-      return failResult(
-        state,
-        `fatal: unrecognized argument: ${arg}`,
-        "Use 'git log', 'git log --oneline', 'git log --decorate', or 'git log -n <count>'."
-      );
-    }
-  }
-
-  const headCommitId = getHeadCommitId(state);
-  if (!headCommitId || !state.commits[headCommitId]) {
-    const refLabel = state.head.type === "branch" ? state.head.ref : "HEAD";
-    return failResult(
-      state,
-      `fatal: your current branch '${refLabel}' does not have any commits yet`,
-      "Stage changes and run 'git commit -m \"...\"' to create your first commit."
-    );
-  }
-
-  const branchesByCommit = new Map();
-  for (const [branchName, cid] of Object.entries(state.branches)) {
-    if (!cid) continue;
-    const list = branchesByCommit.get(cid) ?? [];
-    list.push(branchName);
-    branchesByCommit.set(cid, list);
-  }
-
-  const blocks = [];
-  const visited = new Set();
-  let current = headCommitId;
-
-  while (current && state.commits[current] && !visited.has(current) && blocks.length < maxCount) {
-    visited.add(current);
-    const commit = state.commits[current];
-    const refs = [];
-    if (decorate) {
-      if (current === headCommitId) {
-        refs.push(state.head.type === "branch" ? `HEAD -> ${state.head.ref}` : "HEAD");
-      }
-      for (const branchName of branchesByCommit.get(current) ?? []) {
-        if (state.head.type !== "branch" || state.head.ref !== branchName) {
-          refs.push(branchName);
+  if (headId === commitId) {
+    if (state.head.type === "branch" && branchNames.includes(state.head.ref)) {
+      labels.push(`HEAD -> ${state.head.ref}`);
+      for (const name of branchNames) {
+        if (name !== state.head.ref) {
+          labels.push(name);
         }
       }
-    }
-    const deco = refs.length > 0 ? ` (${refs.join(", ")})` : "";
-    if (oneline) {
-      const subject = commit.message.split(/\r?\n/, 1)[0];
-      blocks.push(`${commit.id}${deco} ${subject}`);
     } else {
-      const indentedBody = commit.message
-        .split(/\r?\n/)
-        .map((line) => `    ${line}`)
-        .join("\n");
-      blocks.push(`commit ${commit.id}${deco}\n\n${indentedBody}`);
+      labels.push("HEAD", ...branchNames);
     }
-    current = commit.parents[0] ?? null;
+  } else {
+    labels.push(...branchNames);
   }
 
-  return okResult(
-    state,
-    blocks.join(oneline ? "\n" : "\n\n"),
-    "Walked commit history reachable from HEAD along parent links.",
-    false
-  );
+  return labels.length > 0 ? ` (${labels.join(", ")})` : "";
 }
 
-/**
- * Handler for sandbox helper `touch`.
- * @param {ReturnType<typeof createRepoState>} state
- * @param {string[]} args
- */
-function handleTouch(state, args) {
-  if (args.length === 0) {
-    return failResult(
+function runLog(state, args) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(state, false, notInitialized, "Initialize a repository before viewing its history.");
+  }
+  if (args.some((arg) => arg !== "--oneline")) {
+    return result(
       state,
-      "touch: missing file operand",
-      "Provide a file name, e.g. 'touch README.md'."
+      false,
+      "Unsupported git log option.",
+      "The simulator supports only `git log` and `git log --oneline`."
     );
   }
 
-  let changed = false;
-  const created = [];
-  for (const rawPath of args) {
-    const filePath = normalizeFilePath(rawPath);
-    if (!filePath) {
-      return failResult(
+  const oneline = args.includes("--oneline");
+  const entries = [];
+  const seen = new Set();
+  const queue = [];
+  const start = headCommitId(state);
+  if (start) {
+    queue.push(start);
+  }
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current || seen.has(current)) {
+      continue;
+    }
+    const commit = state.commits.get(current);
+    if (!commit) {
+      continue;
+    }
+    seen.add(current);
+    if (oneline) {
+      entries.push(`${current} ${commit.message}`);
+    } else {
+      const decorations = formatCommitDecorations(state, current);
+      entries.push(`commit ${current}${decorations}\n    ${commit.message}`);
+    }
+    for (const parent of commit.parents) {
+      if (!seen.has(parent)) {
+        queue.push(parent);
+      }
+    }
+  }
+
+  const separator = oneline ? "\n" : "\n\n";
+  return result(
+    state,
+    true,
+    entries.length > 0 ? entries.join(separator) : "No commits yet.",
+    "Displayed commits reachable from HEAD."
+  );
+}
+
+function runBranch(state, args) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(
+      state,
+      false,
+      notInitialized,
+      "Initialize a repository before listing or creating branches."
+    );
+  }
+  if (args.length === 0) {
+    const names = [...state.branches.keys()].sort((left, right) => left.localeCompare(right));
+    const lines = names.map(
+      (name) => `${state.head.type === "branch" && state.head.ref === name ? "* " : "  "}${name}`
+    );
+    return result(state, true, lines.join("\n") || "No branches yet.", "Listed local branches.");
+  }
+  if (args.length !== 1 || !isValidBranchName(args[0])) {
+    return result(state, false, "Invalid branch name.", "Provide one valid branch name.");
+  }
+  if (state.branches.has(args[0])) {
+    return result(
+      state,
+      false,
+      `A branch named '${args[0]}' already exists.`,
+      "Choose a different branch name."
+    );
+  }
+  state.branches.set(args[0], headCommitId(state));
+  return result(
+    state,
+    true,
+    `Created branch '${args[0]}'.`,
+    "The new branch points to the current commit.",
+    true
+  );
+}
+
+function runSwitch(state, args) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(state, false, notInitialized, "Initialize a repository before switching branches.");
+  }
+
+  const create = args[0] === "-c" || args[0] === "--create";
+  const name = create ? args[1] : args[0];
+  if (!name || args.length !== (create ? 2 : 1)) {
+    return result(state, false, "Usage: git switch [-c] <branch>", "Provide exactly one target branch.");
+  }
+  if (!isValidBranchName(name)) {
+    return result(state, false, "Invalid branch name.", "Provide a valid branch name.");
+  }
+  if (create && state.branches.has(name)) {
+    return result(
+      state,
+      false,
+      `A branch named '${name}' already exists.`,
+      "Choose a different branch name."
+    );
+  }
+  if (!create && !state.branches.has(name)) {
+    return result(
+      state,
+      false,
+      `Branch '${name}' was not found.`,
+      "Create the branch first or select an existing branch."
+    );
+  }
+  if (!isClean(state)) {
+    return result(
+      state,
+      false,
+      "Your local changes would be overwritten by switching branches.",
+      "Commit or stash your changes before switching."
+    );
+  }
+
+  if (create) {
+    state.branches.set(name, headCommitId(state));
+  }
+  state.head = { type: "branch", ref: name };
+  const targetSnapshot = headSnapshot(state);
+  state.workingTree = cloneSnapshot(targetSnapshot);
+  state.index = cloneSnapshot(targetSnapshot);
+  return result(
+    state,
+    true,
+    `Switched to branch '${name}'.`,
+    create
+      ? "Created and switched to the new branch."
+      : "Updated HEAD and the working tree to the selected branch.",
+    true
+  );
+}
+
+function runStash(state, args) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(state, false, notInitialized, "Initialize a repository before using stash.");
+  }
+  const action = args[0] ?? "push";
+  if (args.length > 1 || !["push", "pop", "list"].includes(action)) {
+    return result(
+      state,
+      false,
+      "Unsupported stash command.",
+      "Use `git stash`, `git stash push`, `git stash pop`, or `git stash list`."
+    );
+  }
+  if (action === "list") {
+    const output = state.stash
+      .map((entry, index) => {
+        const refLabel = entry.head?.type === "branch" ? entry.head.ref : "detached HEAD";
+        return `stash@{${index}}: WIP on ${refLabel}`;
+      })
+      .join("\n");
+    return result(state, true, output || "No stashes.", "Listed saved working-tree snapshots.");
+  }
+  if (action === "push") {
+    if (isClean(state)) {
+      return result(state, true, "No local changes to save.", "The working tree and index are clean.");
+    }
+    const targetSnapshot = headSnapshot(state);
+    state.stash.unshift({
+      head: cloneHead(state.head),
+      workingTree: cloneSnapshot(state.workingTree),
+      index: cloneSnapshot(state.index)
+    });
+    state.workingTree = cloneSnapshot(targetSnapshot);
+    state.index = cloneSnapshot(targetSnapshot);
+    return result(
+      state,
+      true,
+      "Saved working directory and index state.",
+      "Stored the current snapshots and restored the committed snapshot.",
+      true
+    );
+  }
+  if (state.stash.length === 0) {
+    return result(state, false, "No stash entries found.", "There is no saved snapshot to restore.");
+  }
+  if (!isClean(state)) {
+    return result(
+      state,
+      false,
+      "Your local changes would be overwritten by popping the stash.",
+      "Commit, stash, or revert your local changes before running `git stash pop`."
+    );
+  }
+  const entry = state.stash.shift();
+  state.workingTree = cloneSnapshot(entry.workingTree);
+  state.index = cloneSnapshot(entry.index);
+  return result(
+    state,
+    true,
+    "Restored stashed working directory and index state.",
+    "Restored the most recent stash entry.",
+    true
+  );
+}
+
+function runRemote(state, args) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(state, false, notInitialized, "Initialize a repository before configuring remotes.");
+  }
+  if (args.length === 0) {
+    const output = [...state.remotes.keys()]
+      .sort((left, right) => left.localeCompare(right))
+      .join("\n");
+    return result(state, true, output || "No remotes configured.", "Listed configured remotes.");
+  }
+  if (args.length === 1 && (args[0] === "-v" || args[0] === "--verbose")) {
+    const output = [...state.remotes.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([name, url]) => `${name}\t${url} (fetch)\n${name}\t${url} (push)`)
+      .join("\n");
+    return result(state, true, output || "No remotes configured.", "Listed configured remotes.");
+  }
+  if (args[0] !== "add" || args.length !== 3 || !args[1] || !args[2]) {
+    return result(
+      state,
+      false,
+      "Usage: git remote [-v] | git remote add <name> <url>",
+      "Only adding and listing remotes are supported."
+    );
+  }
+  if (!isValidRemoteName(args[1])) {
+    return result(state, false, "Invalid remote name.", "Provide a valid remote name.");
+  }
+  if (state.remotes.has(args[1])) {
+    return result(
+      state,
+      false,
+      `Remote '${args[1]}' already exists.`,
+      "Choose a different remote name."
+    );
+  }
+  state.remotes.set(args[1], args[2]);
+  return result(
+    state,
+    true,
+    `Added remote '${args[1]}'.`,
+    "Stored the remote name and URL.",
+    true
+  );
+}
+
+function runReset(state, args) {
+  const notInitialized = requireInitialized(state);
+  if (notInitialized) {
+    return result(state, false, notInitialized, "Initialize a repository before resetting.");
+  }
+  if (args.length !== 2 || args[0] !== "--soft" || args[1] !== "HEAD~1") {
+    return result(
+      state,
+      false,
+      "Unsupported reset command.",
+      "Only `git reset --soft HEAD~1` is supported."
+    );
+  }
+  const current = headCommitId(state);
+  const commit = current ? state.commits.get(current) : null;
+  if (!commit || commit.parents.length === 0) {
+    return result(state, false, "Cannot reset before the first commit.", "HEAD has no parent commit.");
+  }
+  if (state.head.type !== "branch") {
+    return result(
+      state,
+      false,
+      "Cannot reset a detached HEAD.",
+      "Switch to a branch before resetting."
+    );
+  }
+  state.branches.set(state.head.ref, commit.parents[0]);
+  return result(
+    state,
+    true,
+    `Moved ${state.head.ref} back one commit (soft).`,
+    "Moved the branch pointer while preserving the index and working tree.",
+    true
+  );
+}
+
+function runTouch(state, args) {
+  const path = args.length === 1 ? normalizePath(args[0]) : null;
+  if (!path) {
+    return result(state, false, "Usage: touch <relative-path>", "Provide one relative file path.");
+  }
+  if (state.workingTree.has(path)) {
+    return result(state, true, "", "The file already exists.");
+  }
+  state.workingTree.set(path, "");
+  return result(
+    state,
+    true,
+    `Created ${path}.`,
+    "Created an empty file in the simulated working tree.",
+    true
+  );
+}
+
+function parseEchoCommand(rawInput) {
+  const match = rawInput.match(
+    /^echo\s+(?:"([^"]*)"|'([^']*)')\s*>\s*(?:"([^"]+)"|'([^']+)'|([^\s]+))$/
+  );
+  if (!match) {
+    return null;
+  }
+  return {
+    contents: match[1] ?? match[2] ?? "",
+    rawPath: match[3] ?? match[4] ?? match[5],
+    unquotedPath: match[5] !== undefined
+  };
+}
+
+function runEcho(state, _args, rawInput) {
+  const parsed = parseEchoCommand(rawInput);
+  if (!parsed) {
+    if (SHELL_OPERATORS.test(rawInput.replace(/>/, ""))) {
+      return result(
         state,
-        `touch: invalid file path '${rawPath}'`,
-        "Use a clean relative path inside the sandbox workspace."
+        false,
+        "Command rejected.",
+        "Shell operators and OS execution are not supported."
       );
     }
-    if (!Object.hasOwn(state.workingTree, filePath)) {
-      state.workingTree[filePath] = "";
-      changed = true;
-      created.push(filePath);
+    return result(
+      state,
+      false,
+      'Usage: echo "<text>" > <relative-path>',
+      "Only quoted text redirected to one relative path is supported."
+    );
+  }
+  if (SHELL_OPERATORS.test(parsed.rawPath)) {
+    return result(
+      state,
+      false,
+      "Command rejected.",
+      "Shell operators and OS execution are not supported."
+    );
+  }
+  const path = normalizePath(parsed.rawPath);
+  if (!path) {
+    return result(
+      state,
+      false,
+      "Invalid file path.",
+      "The target must be a relative path without parent traversal."
+    );
+  }
+  const changed = state.workingTree.get(path) !== parsed.contents;
+  state.workingTree.set(path, parsed.contents);
+  return result(state, true, "", "Wrote text to the simulated working tree.", changed);
+}
+
+function runLs(state) {
+  const output = [...state.workingTree.keys()].sort((left, right) => left.localeCompare(right)).join("\n");
+  return result(state, true, output || "No files.", "Listed files in the simulated working tree.");
+}
+
+function runClear(state) {
+  return result(state, true, "", "Cleared terminal output.");
+}
+
+function runHelp(state) {
+  const gitList = Object.keys(gitCommands).join(", ");
+  const helperList = Object.keys(COMMAND_REGISTRY)
+    .filter((name) => name !== "git")
+    .join(", ");
+  return result(
+    state,
+    true,
+    `git ${gitList}; ${helperList}`,
+    "Listed supported simulator commands."
+  );
+}
+
+const gitCommands = toNullProtoFrozen({
+  init: (state, args) =>
+    args.length === 0
+      ? runInit(state)
+      : result(state, false, "Usage: git init", "The simulator does not accept git init options."),
+  status: (state, args) =>
+    args.length === 0
+      ? runStatus(state)
+      : result(state, false, "Usage: git status", "No status options are supported."),
+  add: (state, args) => runAdd(state, args),
+  commit: (state, args) => {
+    if (args.length !== 2 || args[0] !== "-m") {
+      return result(state, false, 'Usage: git commit -m "message"', "A commit message is required.");
     }
-  }
-
-  state.workingTree = cloneStringMap(state.workingTree);
-  return okResult(
-    state,
-    created.length > 0 ? `Created ${created.join(", ")}` : `Updated timestamp for ${args.join(", ")}`,
-    "Created or touched the file in the sandbox working tree without staging it.",
-    changed
-  );
-}
+    return runCommit(state, args[1]);
+  },
+  log: (state, args) => runLog(state, args),
+  branch: (state, args) => runBranch(state, args),
+  switch: (state, args) => runSwitch(state, args),
+  stash: (state, args) => runStash(state, args),
+  remote: (state, args) => runRemote(state, args),
+  reset: (state, args) => runReset(state, args)
+});
 
 /**
- * Handler for sandbox helper `echo` (supports `>` overwrite and `>>` append redirection).
- * @param {ReturnType<typeof createRepoState>} state
- * @param {string[]} args
- * @param {Array<{ value: string, quoted: boolean }>} tokens
+ * Strict, frozen allowlist registry with null prototypes.
+ * Future command modules under `src/sim/commands/` register here explicitly.
  */
-function handleEcho(state, args, tokens) {
-  const opIndex = tokens.findIndex(
-    (t, idx) => idx > 0 && !t.quoted && (t.value === ">" || t.value === ">>")
-  );
-
-  if (opIndex === -1) {
-    return okResult(state, args.join(" "), "Printed text to the sandbox terminal.", false);
-  }
-
-  const op = tokens[opIndex].value;
-  const targetTokens = tokens.slice(opIndex + 1);
-  if (targetTokens.length !== 1) {
-    return failResult(
-      state,
-      "echo: expected a single destination file after redirection",
-      "Use 'echo \"content\" > filename.txt' or 'echo \"line\" >> filename.txt'."
-    );
-  }
-
-  const filePath = normalizeFilePath(targetTokens[0].value);
-  if (!filePath) {
-    return failResult(
-      state,
-      `echo: invalid file path '${targetTokens[0].value}'`,
-      "Use a valid relative file path inside the workspace."
-    );
-  }
-
-  const line = `${tokens
-    .slice(1, opIndex)
-    .map((t) => t.value)
-    .join(" ")}\n`;
-
-  const prev = state.workingTree[filePath];
-  const nextContent = op === ">>" && typeof prev === "string" ? `${prev}${line}` : line;
-  const changed = prev !== nextContent;
-
-  state.workingTree[filePath] = nextContent;
-  state.workingTree = cloneStringMap(state.workingTree);
-
-  return okResult(state, `Wrote to ${filePath}`, `Updated '${filePath}' in the working tree.`, changed);
-}
+export const COMMAND_REGISTRY = toNullProtoFrozen({
+  git: gitCommands,
+  touch: (state, args) => runTouch(state, args),
+  echo: (state, args, rawInput) => runEcho(state, args, rawInput),
+  ls: (state, args) =>
+    args.length === 0
+      ? runLs(state)
+      : result(state, false, "Usage: ls", "No ls options are supported."),
+  clear: (state, args) =>
+    args.length === 0
+      ? runClear(state)
+      : result(state, false, "Usage: clear", "No clear options are supported."),
+  help: (state, args) =>
+    args.length === 0
+      ? runHelp(state)
+      : result(state, false, "Usage: help", "No help options are supported.")
+});
 
 /**
- * Handler for sandbox helper `ls`.
- * @param {ReturnType<typeof createRepoState>} state
- */
-function handleLs(state) {
-  const files = Object.keys(state.workingTree).sort();
-  return okResult(
-    state,
-    files.length > 0 ? files.join("\n") : "(empty workspace)",
-    "Listed files currently present in the sandbox working tree.",
-    false
-  );
-}
-
-/**
- * Handler for sandbox helper `clear`.
- * @param {ReturnType<typeof createRepoState>} state
- */
-function handleClear(state) {
-  return okResult(state, "", "Cleared the terminal output view.", false);
-}
-
-/**
- * Handler for sandbox helper `help`.
- * @param {ReturnType<typeof createRepoState>} state
- */
-function handleHelp(state) {
-  const output = [
-    `Supported Git subcommands: ${SUPPORTED_GIT_SUBCOMMANDS.join(", ")}`,
-    `Sandbox helpers: ${ALLOWED_SANDBOX_HELPERS.join(", ")}`
-  ].join("\n");
-  return okResult(state, output, "Listed all commands supported in this simulator.", false);
-}
-
-const HANDLERS = new Map([
-  ["git init", (state, args) => handleGitInit(state, args)],
-  ["git add", (state, args) => handleGitAdd(state, args)],
-  ["git commit", (state, args) => handleGitCommit(state, args)],
-  ["git status", (state, args) => handleGitStatus(state, args)],
-  ["git log", (state, args) => handleGitLog(state, args)],
-  ["touch", (state, args) => handleTouch(state, args)],
-  ["echo", (state, args, tokens) => handleEcho(state, args, tokens)],
-  ["ls", (state) => handleLs(state)],
-  ["clear", (state) => handleClear(state)],
-  ["help", (state) => handleHelp(state)]
-]);
-
-/**
- * Executes a single command against a cloned copy of `state` and returns a structured result.
- * Never mutates the caller's input state.
- * @param {ReturnType<typeof createRepoState>} state
+ * Parse, validate against the allowlist, and execute a command against a cloned state.
+ * Never mutates the input state and never throws on unknown or malformed commands.
+ * @param {object} state
  * @param {string} rawInput
- * @returns {{ state: ReturnType<typeof createRepoState>, ok: boolean, output: string, explanation: string, changed: boolean }}
+ * @returns {{ state: object, ok: boolean, output: string, explanation: string, changed: boolean }}
  */
 export function dispatchCommand(state, rawInput) {
-  const baseState = cloneRepoState(state);
-  const parsed = parseCommand(rawInput);
-  if (!parsed.ok) {
-    return failResult(baseState, parsed.error, parsed.explanation);
+  const safeState = cloneRepoState(state);
+  if (typeof rawInput !== "string" || rawInput.trim() === "") {
+    return result(safeState, false, "Command cannot be empty.", "Enter a supported simulator command.");
   }
 
-  const { tokens, raw } = parsed;
-  const cmd = tokens[0].value;
-  let key = null;
-  let args = [];
+  const input = rawInput.trim();
+  const isEcho = /^echo(?:\s|$)/.test(input);
+  if (!isEcho && SHELL_OPERATORS.test(input)) {
+    return result(
+      safeState,
+      false,
+      "Command rejected.",
+      "Shell operators and OS execution are not supported."
+    );
+  }
 
-  if (cmd === "git") {
-    if (tokens.length < 2) {
-      return failResult(
-        baseState,
-        "git: missing subcommand",
-        `Specify a supported Git subcommand (${SUPPORTED_GIT_SUBCOMMANDS.join(", ")}).`
-      );
+  const tokens = tokenize(input);
+  if (!tokens || tokens.length === 0) {
+    return result(safeState, false, "Invalid command syntax.", "Check that quotes are balanced.");
+  }
+
+  const [command, ...args] = tokens;
+  let handler = null;
+  let handlerArgs = args;
+
+  if (command === "git") {
+    const [subcommand, ...gitArgs] = args;
+    if (typeof subcommand === "string" && Object.hasOwn(COMMAND_REGISTRY.git, subcommand)) {
+      handler = COMMAND_REGISTRY.git[subcommand];
+      handlerArgs = gitArgs;
     }
-    key = `git ${tokens[1].value}`;
-    args = tokens.slice(2).map((t) => t.value);
-  } else {
-    key = cmd;
-    args = tokens.slice(1).map((t) => t.value);
+  } else if (Object.hasOwn(COMMAND_REGISTRY, command)) {
+    handler = COMMAND_REGISTRY[command];
   }
 
-  const handler = HANDLERS.get(key);
-  if (!handler) {
-    return failResult(
-      baseState,
-      `Command not supported by simulator: '${raw}'`,
-      `Allowed commands: ${SUPPORTED_GIT_SUBCOMMANDS.map((s) => `git ${s}`).join(", ")}, ${ALLOWED_SANDBOX_HELPERS.join(", ")}.`
+  if (typeof handler !== "function") {
+    const label = command === "git" ? `git ${args[0] ?? ""}`.trim() : command;
+    return result(
+      safeState,
+      false,
+      `Command not allowed: ${label}`,
+      "Only commands in the simulator allowlist can run."
     );
   }
 
-  const nextState = cloneRepoState(baseState);
-  const result = handler(nextState, args, tokens);
-  if (!result.ok) {
-    return failResult(
-      baseState,
-      typeof result.output === "string" ? result.output : "",
-      typeof result.explanation === "string" ? result.explanation : ""
-    );
+  const execution = handler(safeState, handlerArgs, input);
+  if (!execution.ok) {
+    return result(cloneRepoState(state), false, execution.output, execution.explanation, false);
   }
 
-  const recordedState = cloneRepoState(result.state);
-  recordedState.history = [...recordedState.history, raw];
-
-  return {
-    state: recordedState,
-    ok: true,
-    output: typeof result.output === "string" ? result.output : "",
-    explanation: typeof result.explanation === "string" ? result.explanation : "",
-    changed: Boolean(result.changed)
-  };
+  safeState.history.push(input);
+  return result(safeState, true, execution.output, execution.explanation, Boolean(execution.changed));
 }
