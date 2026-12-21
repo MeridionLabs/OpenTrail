@@ -1,8 +1,0 @@
-{
-  "slug": "repository",
-  "term": "Repository",
-  "definition": "A Git repository is a project folder where Git tracks selected files and records the history of changes that have been committed. You can create one on your computer or copy one from GitHub; a remote is a separate repository that you can connect to when sharing changes.",
-  "example": "git init",
-  "related": ["pull-request"],
-  "author": "HarjotSingh-AIdev"
-}
