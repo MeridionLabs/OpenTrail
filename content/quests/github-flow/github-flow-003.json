@@ -5,11 +5,32 @@
   "difficulty": "medium",
   "points": 20,
   "prerequisites": ["github-flow-002"],
+  "estimatedMinutes": 5,
   "steps": [
+    {
+      "instruction": "Switch back to your feature branch so you can add a commit to merge.",
+      "command": "git switch feat/first-quest",
+      "explain": "Earlier quests created feat/first-quest and switched back to main, so feat/first-quest has no new commits yet. Switch onto it before making a change."
+    },
+    {
+      "instruction": "Create a new note file with a short line of text.",
+      "command": "echo \"My first feature\" > feature.txt",
+      "explain": "This creates feature.txt in your working directory on feat/first-quest so there is a concrete change to commit."
+    },
+    {
+      "instruction": "Stage feature.txt for your next commit.",
+      "command": "git add feature.txt",
+      "explain": "Staging places feature.txt in the index so Git includes it in the snapshot when you commit."
+    },
+    {
+      "instruction": "Commit the staged file onto feat/first-quest.",
+      "command": "git commit -m \"Add feature note\"",
+      "explain": "This creates a new commit ahead of main, so feat/first-quest now has work that main does not have yet."
+    },
     {
       "instruction": "Switch back to the main branch before merging your completed work.",
       "command": "git switch main",
-      "explain": "You merge changes into the branch you are currently on, so switch to main first before bringing in feat/first-quest."
+      "explain": "git merge always brings changes into the branch you currently have checked out, so switch to main first."
     },
     {
       "instruction": "Merge the finished feature branch into main.",
@@ -17,9 +38,9 @@
       "explain": "Because main has not moved ahead since you branched off, Git performs a fast-forward merge and simply advances the main branch pointer forward to match feat/first-quest."
     },
     {
-      "instruction": "Inspect the commit history to verify main now includes the feature commits.",
+      "instruction": "Inspect the commit history to verify main now includes the feature commit.",
       "command": "git log --oneline",
-      "explain": "Checking git log confirms that main now points to the latest commit from feat/first-quest with a clean linear history."
+      "explain": "Checking git log confirms that main now points to the \"Add feature note\" commit from feat/first-quest with a clean linear history."
     }
   ],
   "checks": [
@@ -29,4 +50,4 @@
     }
   ],
   "author": "Mvch31"
-}	
+}
