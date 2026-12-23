@@ -7,6 +7,21 @@
 import { getRepoDiffSummary } from "./git-engine.js";
 
 /**
+ * Returns a safe, normalized state object for `getRepoDiffSummary`.
+ * @param {Record<string, any> | null | undefined} state
+ */
+function normalizeState(state) {
+  return {
+    initialized: Boolean(state?.initialized),
+    workingTree: state?.workingTree && typeof state.workingTree === "object" ? state.workingTree : {},
+    index: state?.index && typeof state.index === "object" ? state.index : {},
+    commits: state?.commits && typeof state.commits === "object" ? state.commits : {},
+    branches: state?.branches && typeof state.branches === "object" ? state.branches : {},
+    head: state?.head && typeof state.head === "object" ? state.head : { type: "branch", ref: "main" }
+  };
+}
+
+/**
  * Evaluates a single quest check against the simulator state.
  * @param {Record<string, any> | null | undefined} state
  * @param {Record<string, any> | null | undefined} check
@@ -101,15 +116,7 @@ function evaluateSingleCheck(state, check) {
     }
 
     case "clean-working-tree": {
-      const normalized = {
-        initialized: Boolean(state?.initialized),
-        workingTree: state?.workingTree && typeof state.workingTree === "object" ? state.workingTree : {},
-        index: state?.index && typeof state.index === "object" ? state.index : {},
-        commits: state?.commits && typeof state.commits === "object" ? state.commits : {},
-        branches: state?.branches && typeof state.branches === "object" ? state.branches : {},
-        head: state?.head && typeof state.head === "object" ? state.head : { type: "branch", ref: "main" }
-      };
-      const { staged, unstaged, untracked } = getRepoDiffSummary(normalized);
+      const { staged, unstaged, untracked } = getRepoDiffSummary(normalizeState(state));
       const passed = staged.length === 0 && unstaged.length === 0 && untracked.length === 0;
       return {
         type,
@@ -124,8 +131,9 @@ function evaluateSingleCheck(state, check) {
       if (typeof check.path !== "string" || check.path.length === 0) {
         return { type, passed: false, message: "Missing target file path." };
       }
-      const index = state?.index && typeof state.index === "object" ? state.index : {};
-      const passed = Object.hasOwn(index, check.path);
+      const passed = getRepoDiffSummary(normalizeState(state)).staged.some(
+        (entry) => entry.path === check.path
+      );
       return {
         type,
         passed,

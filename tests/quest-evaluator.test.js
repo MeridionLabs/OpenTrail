@@ -124,7 +124,7 @@ test("clean-working-tree detects untracked, staged, and unstaged changes", () =>
   );
 });
 
-test("file-staged passes only when file is in index", () => {
+test("file-staged passes only while file has staged changes and resets after commit", () => {
   let state = createRepoState();
   state = dispatchCommand(state, "git init").state;
   state = dispatchCommand(state, 'echo "hi" > README.md').state;
@@ -138,6 +138,12 @@ test("file-staged passes only when file is in index", () => {
   assert.equal(
     evaluateQuestChecks(state, { checks: [{ type: "file-staged", path: "README.md" }] }).passed,
     true
+  );
+
+  state = dispatchCommand(state, 'git commit -m "add readme"').state;
+  assert.equal(
+    evaluateQuestChecks(state, { checks: [{ type: "file-staged", path: "README.md" }] }).passed,
+    false
   );
 });
 
