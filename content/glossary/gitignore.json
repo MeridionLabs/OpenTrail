@@ -1,14 +1,13 @@
 
 {
-    "slug" : "gitignore",
-    "term" : ".gitignore",
-    "definition" : "A .gitignore file specifies intentionally untracked files that Git should ignore. Files already tracked by Git are not affected." ,
-    "example" : " you might want to ignore temporary files, or build artifacts that are generated during development." ,
-    "related" : [
-        "git", 
-        "version control",
-        "source control"
-    ],
-    "author" : "devshruti935"
-
+  "slug": "gitignore",
+  "term": ".gitignore",
+  "definition": ".gitignore tells Git to ignore matching untracked files and directories; for example, add `logs/` to ignore the logs directory. It only ignores untracked files, so a file that has already been committed stays tracked until you remove it from Git's index with `git rm --cached <file>`.",
+  "example": "logs/",
+  "related": [
+    "repository",
+    "commit",
+    "staging area"
+  ],
+  "author": "devshruti935"
 }
