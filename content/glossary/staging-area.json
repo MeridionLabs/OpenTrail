@@ -1,0 +1,9 @@
+
+{
+  "slug": "staging-area",
+  "term": "Staging Area",
+  "definition": "The staging area, also called the index, is the intermediate area between the working directory and the repository. It holds the changes you select with git add, allowing you to decide which changes will be included in your next commit. Unlike the working directory, which contains all your current file changes, the staging area contains only the changes prepared for committing.",
+  "example": "git add README.md stages the current changes to README.md so they can be included in the next commit.",
+  "related": ["commit", "repository"],
+  "author": "swasti-nar"
+}
