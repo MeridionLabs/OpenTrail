@@ -1,0 +1,13 @@
+{
+  "slug": "origin",
+  "term": "Origin",
+  "definition": "Origin is the default remote name Git creates to point back to the repository you cloned. When you clone your personal fork, origin refers to your fork on GitHub rather than the original project repository, which is typically added separately as upstream. Remote names are just aliases, so you can rename origin or use different remote names at any time.",
+  "example": "git remote get-url origin",
+  "related": [
+    "remote",
+    "fork",
+    "upstream",
+    "clone"
+  ],
+  "author": "Lentiks18"
+}
