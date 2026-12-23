@@ -1,0 +1,13 @@
+{
+  "slug": "fork",
+  "term": "Fork",
+  "definition": "A fork is a personal copy of another repository created under your own GitHub account. Unlike git clone, which downloads a repository to your local computer, forking keeps a separate copy on GitHub where you have full permission to push branches and test changes without affecting the original (upstream) project. First-time contributors fork OpenTrail first, then clone their fork locally so they can commit changes, push them to GitHub, and open a pull request back to the original repository.",
+  "example": "git clone https://github.com/<your-username>/OpenTrail.git",
+  "related": [
+    "clone",
+    "pull-request",
+    "remote",
+    "upstream"
+  ],
+  "author": "abhinavvvvv-79"
+}
