@@ -1,0 +1,11 @@
+{
+  "slug": "merge-conflict",
+  "term": "Merge Conflict",
+  "definition": "A merge conflict occurs when Git cannot automatically combine changes from two different branches because both have modified the same lines. Git marks the conflicting sections with conflict markers: <<<<<<<, =======, and >>>>>>>. You can review the different changes and choose what to keep. Merge conflicts are a normal part of collaborating and are easy to fix",
+  "example": "git status",
+  "related": [
+    "branch",
+    "pull-request"
+  ],
+  "author": "sainiparvesh681-cmd"
+}
