@@ -1,0 +1,12 @@
+{
+  "id": "glossary-contributor",
+  "name": "Glossary Contributor",
+  "description": "Awarded when your first glossary entry is merged into OpenTrail.",
+  "category": "verified",
+  "icon": "book-open",
+  "criteria": {
+    "type": "merged-prs",
+    "path": "content/glossary/",
+    "count": 1
+  }
+}
