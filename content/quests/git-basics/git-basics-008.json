@@ -1,0 +1,40 @@
+{
+  "id": "git-basics-008",
+  "track": "git-basics",
+  "title": "Undo a shared commit safely with git revert",
+  "difficulty": "easy",
+  "points": 15,
+  "prerequisites": [
+    "git-basics-003"
+  ],
+  "estimatedMinutes": 5,
+  "steps": [
+    {
+      "instruction": "Inspect the recent commit history to identify the commit you want to undo.",
+      "command": "git log --oneline",
+      "explain": "git log --oneline lists each commit with its short hash and message. Note HEAD at the top (the latest commit) or copy a specific commit hash if you need to undo an earlier commit."
+    },
+    {
+      "instruction": "Revert the latest commit safely by creating a new inverse commit with git revert HEAD.",
+      "command": "git revert HEAD",
+      "explain": "git revert HEAD (or git revert <commit-hash> for an older commit) creates a brand-new commit that applies the opposite changes of the target commit. Unlike git reset, which moves the branch pointer backward and rewrites commit history—breaking teammates' local branches and requiring a force push on shared branches—git revert preserves existing history so everyone can pull the undo cleanly."
+    },
+    {
+      "instruction": "Review the commit history again to confirm the new revert commit was added.",
+      "command": "git log --oneline",
+      "explain": "Both the original commit and the new revert commit now appear in history. Preserving both commits keeps a clear audit trail on shared branches without altering commits others may already depend on."
+    },
+    {
+      "instruction": "Run git status to verify your working tree is clean after the revert.",
+      "command": "git status",
+      "explain": "Once the revert commit is recorded, your working tree is clean and ready to push to the shared branch. If reverting an older commit ever conflicts with later edits, Git pauses so you can resolve the conflict and continue."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git revert"
+    }
+  ],
+  "author": "m7wr"
+}
