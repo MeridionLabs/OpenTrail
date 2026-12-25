@@ -1,0 +1,11 @@
+{
+  "slug": "tracked-file",
+  "term": "Tracked file",
+  "definition": "A tracked file is a file that Git knows about because it has been added using git add or included in a previous commit. Git monitors its changes by comparing the current file with the version recorded in its index, allowing it to identify whether the file is unchanged or modified.",
+  "example": "README.md is a tracked file in a Git repository. If you edit it, Git marks it as modified; if you leave it untouched, Git considers it unchanged.",
+  "related": [
+    "repository"
+  ],
+  "author": "devshruti935"
+}
+
