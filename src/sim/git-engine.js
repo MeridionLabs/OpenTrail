@@ -14,15 +14,47 @@ export const SUPPORTED_GIT_SUBCOMMANDS = Object.freeze([
   "add",
   "commit",
   "status",
-  "log"
+  "log",
+  "switch"
 ]);
 
 /** @type {readonly string[]} */
 export const ALLOWED_SANDBOX_HELPERS = Object.freeze(["touch", "echo", "ls", "clear", "help"]);
 
-const SUPPORTED_GIT_SUBCOMMAND_SET = new Set(SUPPORTED_GIT_SUBCOMMANDS);
-const ALLOWED_SANDBOX_HELPER_SET = new Set(ALLOWED_SANDBOX_HELPERS);
 const INVALID_BRANCH_RE = /[\s~^:?*[\]\\]|\.\.|^\/|\/$|^@\{|\.$|\.lock$/;
+const COMMAND_HANDLERS = new Map();
+
+/**
+ * Registers an exact command name and its simulator handler.
+ * Command names are either a single helper name or `git <subcommand>`.
+ * @param {string} command
+ * @param {(state: ReturnType<typeof createRepoState>, args: string[], tokens: Array<{ value: string, quoted: boolean }>) => { state: ReturnType<typeof createRepoState>, ok: boolean, output: string, explanation: string, changed: boolean }} handler
+ */
+export function registerCommandHandler(command, handler) {
+  if (
+    typeof command !== "string" ||
+    !(
+      (command !== "git" && /^[a-z][a-z0-9-]*$/.test(command)) ||
+      /^git [a-z][a-z0-9-]*$/.test(command)
+    )
+  ) {
+    throw new TypeError("Command names must be a helper or 'git <subcommand>'.");
+  }
+  if (typeof handler !== "function") {
+    throw new TypeError(`A handler function is required for '${command}'.`);
+  }
+  if (COMMAND_HANDLERS.has(command)) {
+    throw new Error(`A handler is already registered for '${command}'.`);
+  }
+  COMMAND_HANDLERS.set(command, handler);
+}
+
+/** Registry API used by individual simulator command modules. */
+export const COMMAND_REGISTRY = Object.freeze({
+  register: registerCommandHandler,
+  has: (command) => COMMAND_HANDLERS.has(command),
+  list: () => [...COMMAND_HANDLERS.keys()].sort()
+});
 
 /**
  * Returns a sorted shallow copy of a string-to-string map.
@@ -75,6 +107,25 @@ function cloneCommitsMap(commits) {
     };
   }
   return result;
+}
+
+/**
+ * Deep-clones JSON-like stash entries so cloned repository states are independent.
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+function cloneStateValue(value) {
+  if (Array.isArray(value)) {
+    return value.map(cloneStateValue);
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, cloneStateValue(value[key])])
+    );
+  }
+  return value;
 }
 
 /**
@@ -132,6 +183,8 @@ export function createRepoState(initialState = {}) {
     commits: cloneCommitsMap(src.commits),
     branches,
     head,
+    stash: Array.isArray(src.stash) ? src.stash.map(cloneStateValue) : [],
+    remotes: cloneStringMap(src.remotes),
     history: Array.isArray(src.history) ? src.history.filter((cmd) => typeof cmd === "string") : []
   };
 }
@@ -329,10 +382,8 @@ export function isAllowlistedCommand(rawInput) {
   const parsed = parseCommand(rawInput);
   if (!parsed.ok || parsed.tokens.length === 0) return false;
   const cmd = parsed.tokens[0].value;
-  if (cmd === "git") {
-    return parsed.tokens.length >= 2 && SUPPORTED_GIT_SUBCOMMAND_SET.has(parsed.tokens[1].value);
-  }
-  return ALLOWED_SANDBOX_HELPER_SET.has(cmd);
+  const key = cmd === "git" ? `git ${parsed.tokens[1]?.value ?? ""}` : cmd;
+  return COMMAND_REGISTRY.has(key);
 }
 
 function failResult(state, output, explanation) {
@@ -490,6 +541,163 @@ function handleGitInit(state, args) {
     state,
     `Initialized empty Git repository in .git/ (branch: ${initialBranch})`,
     `Created repository metadata and set HEAD to the '${initialBranch}' branch.`,
+    true
+  );
+}
+
+/**
+ * Applies staged and unstaged local changes to a target branch snapshot.
+ * @param {Record<string, string>} base
+ * @param {Record<string, string>} index
+ * @param {Record<string, string>} workingTree
+ * @param {Record<string, string>} target
+ * @returns {{ index: Record<string, string>, workingTree: Record<string, string>, conflicts: string[] }}
+ */
+function mergeLocalChanges(base, index, workingTree, target) {
+  const paths = [
+    ...new Set([
+      ...Object.keys(base),
+      ...Object.keys(index),
+      ...Object.keys(workingTree),
+      ...Object.keys(target)
+    ])
+  ].sort();
+  const nextIndex = {};
+  const nextWorkingTree = {};
+  const conflicts = [];
+  const valueAt = (snapshot, filePath) => (Object.hasOwn(snapshot, filePath) ? snapshot[filePath] : null);
+
+  for (const filePath of paths) {
+    const baseValue = valueAt(base, filePath);
+    const indexValue = valueAt(index, filePath);
+    const workingValue = valueAt(workingTree, filePath);
+    const targetValue = valueAt(target, filePath);
+
+    let mergedIndex;
+    if (indexValue !== baseValue) {
+      if (targetValue === baseValue || targetValue === indexValue) {
+        mergedIndex = indexValue;
+      } else {
+        conflicts.push(filePath);
+        continue;
+      }
+    } else {
+      mergedIndex = targetValue;
+    }
+
+    let mergedWorkingValue;
+    if (workingValue !== indexValue) {
+      if (mergedIndex === indexValue || mergedIndex === workingValue) {
+        mergedWorkingValue = workingValue;
+      } else {
+        conflicts.push(filePath);
+        continue;
+      }
+    } else {
+      mergedWorkingValue = mergedIndex;
+    }
+
+    if (mergedIndex !== null) nextIndex[filePath] = mergedIndex;
+    if (mergedWorkingValue !== null) nextWorkingTree[filePath] = mergedWorkingValue;
+  }
+
+  return { index: nextIndex, workingTree: nextWorkingTree, conflicts };
+}
+
+/**
+ * Handler for `git switch` and `git switch -c`.
+ * @param {ReturnType<typeof createRepoState>} state
+ * @param {string[]} args
+ */
+function handleGitSwitch(state, args) {
+  const uninit = requireInitialized(state);
+  if (uninit) return uninit;
+
+  const createBranch = args[0] === "-c" || args[0] === "--create";
+  if ((!createBranch && args.length !== 1) || (createBranch && args.length !== 2)) {
+    return failResult(
+      state,
+      "usage: git switch [-c] <branch>",
+      "Use 'git switch <branch>' or 'git switch -c <new-branch>'."
+    );
+  }
+
+  const branchName = createBranch ? args[1] : args[0];
+  if (!branchName || branchName.startsWith("-") || INVALID_BRANCH_RE.test(branchName)) {
+    return failResult(
+      state,
+      `fatal: '${branchName ?? ""}' is not a valid branch name`,
+      "Provide a valid branch name."
+    );
+  }
+
+  if (createBranch) {
+    if (Object.hasOwn(state.branches, branchName)) {
+      return failResult(
+        state,
+        `fatal: a branch named '${branchName}' already exists`,
+        "Choose a different name or switch to the existing branch."
+      );
+    }
+
+    state.branches[branchName] = getHeadCommitId(state);
+    state.branches = cloneBranchesMap(state.branches);
+    state.head = { type: "branch", ref: branchName };
+    return okResult(
+      state,
+      `Switched to a new branch '${branchName}'`,
+      `Created '${branchName}' at the current commit and carried all local changes along.`,
+      true
+    );
+  }
+
+  if (!Object.hasOwn(state.branches, branchName)) {
+    return failResult(
+      state,
+      `fatal: invalid reference: ${branchName}`,
+      "Switch to an existing branch or create one with 'git switch -c <branch>'."
+    );
+  }
+  if (state.head.type === "branch" && state.head.ref === branchName) {
+    return okResult(state, `Already on '${branchName}'`, `HEAD is already on '${branchName}'.`, false);
+  }
+
+  const targetCommitId = state.branches[branchName];
+  const targetSnapshot =
+    targetCommitId && state.commits[targetCommitId]
+      ? cloneStringMap(state.commits[targetCommitId].snapshot)
+      : {};
+  const untrackedCollisions = getRepoDiffSummary(state).untracked.filter((filePath) =>
+    Object.hasOwn(targetSnapshot, filePath)
+  );
+  if (untrackedCollisions.length > 0) {
+    return failResult(
+      state,
+      `error: untracked working tree files would be overwritten by switch:\n${untrackedCollisions
+        .map((filePath) => `\t${filePath}`)
+        .join("\n")}`,
+      "Move or remove the listed untracked files before switching branches."
+    );
+  }
+
+  const merged = mergeLocalChanges(getHeadSnapshot(state), state.index, state.workingTree, targetSnapshot);
+  if (merged.conflicts.length > 0) {
+    return failResult(
+      state,
+      `error: local changes would be overwritten by switch:\n${merged.conflicts
+        .map((filePath) => `\t${filePath}`)
+        .join("\n")}`,
+      "Commit or stash the listed local changes before switching branches."
+    );
+  }
+
+  state.index = merged.index;
+  state.workingTree = merged.workingTree;
+  state.head = { type: "branch", ref: branchName };
+  return okResult(
+    state,
+    `Switched to branch '${branchName}'`,
+    `Switched to '${branchName}' while preserving non-conflicting local changes.`,
     true
   );
 }
@@ -1101,25 +1309,32 @@ function handleClear(state) {
  * @param {ReturnType<typeof createRepoState>} state
  */
 function handleHelp(state) {
+  const registeredCommands = COMMAND_REGISTRY.list();
+  const extraGitSubcommands = registeredCommands
+    .filter((command) => command.startsWith("git "))
+    .map((command) => command.slice(4))
+    .filter((command) => !SUPPORTED_GIT_SUBCOMMANDS.includes(command));
+  const extraHelpers = registeredCommands
+    .filter((command) => !command.startsWith("git "))
+    .filter((command) => !ALLOWED_SANDBOX_HELPERS.includes(command));
   const output = [
-    `Supported Git subcommands: ${SUPPORTED_GIT_SUBCOMMANDS.join(", ")}`,
-    `Sandbox helpers: ${ALLOWED_SANDBOX_HELPERS.join(", ")}`
+    `Supported Git subcommands: ${[...SUPPORTED_GIT_SUBCOMMANDS, ...extraGitSubcommands].join(", ")}`,
+    `Sandbox helpers: ${[...ALLOWED_SANDBOX_HELPERS, ...extraHelpers].join(", ")}`
   ].join("\n");
   return okResult(state, output, "Listed all commands supported in this simulator.", false);
 }
 
-const HANDLERS = new Map([
-  ["git init", (state, args) => handleGitInit(state, args)],
-  ["git add", (state, args) => handleGitAdd(state, args)],
-  ["git commit", (state, args) => handleGitCommit(state, args)],
-  ["git status", (state, args) => handleGitStatus(state, args)],
-  ["git log", (state, args) => handleGitLog(state, args)],
-  ["touch", (state, args) => handleTouch(state, args)],
-  ["echo", (state, args, tokens) => handleEcho(state, args, tokens)],
-  ["ls", (state) => handleLs(state)],
-  ["clear", (state) => handleClear(state)],
-  ["help", (state) => handleHelp(state)]
-]);
+registerCommandHandler("git init", (state, args) => handleGitInit(state, args));
+registerCommandHandler("git add", (state, args) => handleGitAdd(state, args));
+registerCommandHandler("git commit", (state, args) => handleGitCommit(state, args));
+registerCommandHandler("git status", (state, args) => handleGitStatus(state, args));
+registerCommandHandler("git log", (state, args) => handleGitLog(state, args));
+registerCommandHandler("git switch", (state, args) => handleGitSwitch(state, args));
+registerCommandHandler("touch", (state, args) => handleTouch(state, args));
+registerCommandHandler("echo", (state, args, tokens) => handleEcho(state, args, tokens));
+registerCommandHandler("ls", (state) => handleLs(state));
+registerCommandHandler("clear", (state) => handleClear(state));
+registerCommandHandler("help", (state) => handleHelp(state));
 
 /**
  * Executes a single command against a cloned copy of `state` and returns a structured result.
@@ -1155,12 +1370,12 @@ export function dispatchCommand(state, rawInput) {
     args = tokens.slice(1).map((t) => t.value);
   }
 
-  const handler = HANDLERS.get(key);
+  const handler = COMMAND_HANDLERS.get(key);
   if (!handler) {
     return failResult(
       baseState,
       `Command not supported by simulator: '${raw}'`,
-      `Allowed commands: ${SUPPORTED_GIT_SUBCOMMANDS.map((s) => `git ${s}`).join(", ")}, ${ALLOWED_SANDBOX_HELPERS.join(", ")}.`
+      `Allowed commands: ${COMMAND_REGISTRY.list().join(", ")}.`
     );
   }
 

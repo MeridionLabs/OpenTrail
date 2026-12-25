@@ -180,17 +180,32 @@ function validateSimpleCollection(rootDir, subdir, idField, requiredFields, erro
       }
       seen.add(key);
     }
-    if (subdir === "glossary" && data.related !== undefined) {
-      if (!Array.isArray(data.related)) {
-        errors.push(`${relPath}: related must be an array of strings`);
-      } else {
-        data.related.forEach((item, idx) => {
-          if (typeof item !== "string") {
-            errors.push(`${relPath}: related[${idx}] must be a string`);
-          }
-        });
+    if (subdir === "glossary") {
+      if (typeof data.slug === "string" && !/^[a-z0-9-]+$/.test(data.slug)) {
+        errors.push(`${relPath}: slug must match the pattern ^[a-z0-9-]+$`);
       }
-    }  
+      if (typeof data.term === "string") {
+        const termLength = Array.from(data.term).length;
+        if (termLength < 2 || termLength > 80) {
+          errors.push(`${relPath}: term must be between 2 and 80 characters`);
+        }
+      }
+      if (typeof data.definition === "string" && Array.from(data.definition).length < 10) {
+        errors.push(`${relPath}: definition must be at least 10 characters`);
+      }
+
+      if (data.related !== undefined) {
+        if (!Array.isArray(data.related)) {
+          errors.push(`${relPath}: related must be an array of strings`);
+        } else {
+          data.related.forEach((item, idx) => {
+            if (typeof item !== "string") {
+              errors.push(`${relPath}: related[${idx}] must be a string`);
+            }
+          });
+        }
+      }
+    }
   }
 
   return files.length;
