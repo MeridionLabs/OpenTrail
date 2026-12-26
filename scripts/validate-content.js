@@ -181,6 +181,22 @@ function validateSimpleCollection(rootDir, subdir, idField, requiredFields, erro
       seen.add(key);
     }
     if (subdir === "badges") {
+      if (typeof data.id === "string" && !/^[a-z0-9-]+$/.test(data.id)) {
+        errors.push(`${relPath}: id must match the pattern ^[a-z0-9-]+$`);
+      }
+      if (typeof data.category === "string" && !["local", "verified"].includes(data.category)) {
+        errors.push(`${relPath}: category must be "local" or "verified"`);
+      }
+      if (typeof data.name === "string") {
+        const nameLength = Array.from(data.name).length;
+        if (nameLength < 2 || nameLength > 50) {
+          errors.push(`${relPath}: name must be between 2 and 50 characters`);
+        }
+      }
+      if (typeof data.description === "string" && Array.from(data.description).length < 8) {
+        errors.push(`${relPath}: description must be at least 8 characters`);
+      }
+
       if (data.criteria === null || typeof data.criteria !== "object" || Array.isArray(data.criteria)) {
         errors.push(`${relPath}: criteria must be an object`);
       } else if (typeof data.criteria.type !== "string" || data.criteria.type.trim().length === 0) {
