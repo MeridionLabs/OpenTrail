@@ -14,6 +14,20 @@ const VALID_CHECK_TYPES = new Set([
   "remote-exists"
 ]);
 
+const VALID_QUEST_PROPERTIES = new Set([
+  "id",
+  "track",
+  "title",
+  "difficulty",
+  "points",
+  "prerequisites",
+  "estimatedMinutes",
+  "steps",
+  "checks",
+  "author"
+]);
+const VALID_STEP_PROPERTIES = new Set(["instruction", "command", "explain"]);
+
 const ALLOWED_GIT_SUBCOMMANDS = new Set([
   "init",
   "status",
@@ -84,6 +98,12 @@ function validateQuests(rootDir, errors) {
     const data = readJsonSafe(filePath, errors);
     if (!data) continue;
 
+    for (const key of Object.keys(data)) {
+      if (!VALID_QUEST_PROPERTIES.has(key)) {
+        errors.push(`${relPath}: unexpected quest property "${key}"`);
+      }
+    }
+
     const baseName = path.basename(filePath, ".json");
     const folderTrack = path.basename(path.dirname(filePath));
 
@@ -121,6 +141,13 @@ function validateQuests(rootDir, errors) {
       errors.push(`${relPath}: steps must be a non-empty array`);
     } else {
       data.steps.forEach((step, idx) => {
+        if (step !== null && typeof step === "object" && !Array.isArray(step)) {
+          for (const key of Object.keys(step)) {
+            if (!VALID_STEP_PROPERTIES.has(key)) {
+              errors.push(`${relPath}: steps[${idx}] has unexpected property "${key}"`);
+            }
+          }
+        }
         if (typeof step?.instruction !== "string" || step.instruction.trim().length < 8) {
           errors.push(`${relPath}: steps[${idx}].instruction must be at least 8 characters`);
         }
@@ -141,6 +168,17 @@ function validateQuests(rootDir, errors) {
       data.checks.forEach((check, idx) => {
         if (!VALID_CHECK_TYPES.has(check?.type)) {
           errors.push(`${relPath}: checks[${idx}].type "${check?.type}" is not supported`);
+        }
+        if (check?.type === "command-matches") {
+          if (typeof check.pattern !== "string" || check.pattern.trim().length === 0) {
+            errors.push(`${relPath}: checks[${idx}].pattern must be a valid, non-empty RegExp`);
+          } else {
+            try {
+              new RegExp(check.pattern);
+            } catch (err) {
+              errors.push(`${relPath}: checks[${idx}].pattern is not a valid RegExp (${err.message})`);
+            }
+          }
         }
       });
     }
