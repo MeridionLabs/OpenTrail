@@ -29,6 +29,18 @@
   color: var(--text-muted);
 }
 
+.quest-card__open {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.8rem;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .quest-card__metadata {
   display: flex;
   flex-wrap: wrap;

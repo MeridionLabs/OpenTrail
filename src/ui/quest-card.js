@@ -22,7 +22,7 @@ const QUEST_STATES = {
   }
 };
 
-export function QuestCard(quest, state = "available") {
+export function QuestCard(quest, state = "available", onSelect = () => {}) {
   const safeState = Object.hasOwn(QUEST_STATES, state)
     ? state
     : "available";
@@ -70,6 +70,16 @@ export function QuestCard(quest, state = "available") {
   description.textContent = QUEST_STATES[safeState].description;
 
   card.append(status, title, track, metadata, description);
+
+  const openButton = document.createElement("button");
+  openButton.className = "quest-card__open";
+  openButton.type = "button";
+  openButton.textContent = "Open quest";
+  openButton.dataset.questId = quest.id;
+  openButton.setAttribute("aria-label", `Open quest: ${quest.title}`);
+  openButton.setAttribute("aria-controls", "quest-runner");
+  openButton.addEventListener("click", () => onSelect(quest));
+  card.append(openButton);
 
   return card;
 }

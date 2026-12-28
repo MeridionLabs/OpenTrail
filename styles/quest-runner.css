@@ -1,0 +1,243 @@
+.quest-runner {
+  min-width: 0;
+  margin: 0 0 var(--space-lg);
+  padding: var(--space-md);
+  background: var(--surface);
+  border: 2px solid var(--surface-border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+.quest-runner__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: var(--space-sm);
+}
+
+.quest-runner__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.quest-runner__status--locked {
+  border-style: dashed;
+  color: #e2e8f0;
+}
+
+.quest-runner__status--available {
+  color: #7dd3fc;
+}
+
+.quest-runner__status--in-progress {
+  border-style: double;
+  border-width: 3px;
+  color: #fde047;
+}
+
+.quest-runner__status--completed {
+  border-width: 2px;
+  color: #86efac;
+}
+
+.quest-runner__title {
+  margin-top: 0;
+}
+
+.quest-runner__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-lg);
+}
+
+.quest-runner__metadata > div {
+  min-width: 8rem;
+  flex: 1 1 8rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.5rem;
+}
+
+.quest-runner__metadata dt {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.quest-runner__metadata dd {
+  margin: 0.15rem 0 0;
+}
+
+.quest-runner__section {
+  margin-top: var(--space-lg);
+}
+
+.quest-runner__section h3 {
+  margin-bottom: 0.5rem;
+}
+
+.quest-runner__steps {
+  padding-left: 1.5rem;
+}
+
+.quest-runner__steps > li {
+  padding: 0.25rem 0 0.75rem 0.25rem;
+}
+
+.quest-runner__steps h4 {
+  margin: 0.25rem 0;
+}
+
+.quest-runner__steps p {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--text-muted);
+}
+
+.quest-runner__command-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.quest-runner__command {
+  max-width: 100%;
+  padding: 0.35rem 0.5rem;
+  background: var(--bg);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.quest-runner__command-actions,
+.quest-runner__command-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.quest-runner button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.8rem;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quest-runner button.quest-runner__close {
+  color: var(--text);
+  background: transparent;
+  border: 2px solid var(--surface-border);
+}
+
+.quest-runner button.quest-runner__close:hover {
+  border-color: var(--accent);
+}
+
+.quest-runner button:disabled {
+  color: var(--text-muted);
+  background: var(--surface);
+  border-color: var(--surface-border);
+  cursor: not-allowed;
+}
+
+.quest-runner__checks-summary {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.quest-runner__checks {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.quest-runner__checks > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.quest-runner__check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.quest-runner__check-status--passed {
+  border-style: solid;
+  color: #bbf7d0;
+}
+
+.quest-runner__check-status--pending {
+  border-style: dashed;
+  color: #e2e8f0;
+}
+
+.quest-runner__command-form label {
+  flex: 0 0 100%;
+  font-weight: 700;
+}
+
+.quest-runner__command-form input {
+  min-width: 0;
+  min-height: 2.75rem;
+  flex: 1 1 12rem;
+  padding: 0.5rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+.quest-runner__output {
+  min-height: 2rem;
+  padding: 0.75rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.4rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.quest-runner__output:empty {
+  display: none;
+}
+
+.quest-runner__announcement {
+  min-height: 1.6em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .quest-runner {
+    padding: 1rem;
+  }
+}
