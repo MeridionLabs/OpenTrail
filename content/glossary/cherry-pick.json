@@ -1,0 +1,10 @@
+{
+  "slug": "cherry-pick",
+  "term": "Cherry-pick",
+  "definition": "Cherry-picking applies the changes from one selected commit on another branch to your current branch. Git normally creates a new commit with a different ID because the ID depends in part on which commit comes before it.",
+  "example": "Suppose the development branch has several commits, but you only need the bug fix in a1b2c3d. On the release branch, run git cherry-pick a1b2c3d to apply just that fix.",
+  "related": [
+    "commit"
+  ],
+  "author": "surya57596"
+}
