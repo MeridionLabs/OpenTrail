@@ -1,0 +1,12 @@
+{
+  "slug": "fast-forward",
+  "term": "Fast-forward",
+  "definition": "A fast-forward is a merge where the receiving branch can advance without a merge commit because it has no new commits since the other branch split off. In a short A-B-C history with the receiving branch at A and the source branch at C, commit C already builds directly on A through B. Because there are no separate changes on the receiving branch to combine, Git simply moves the branch pointer forward from A to C and needs no new commit.",
+  "example": "git switch main && git merge feat/add-glossary-term",
+  "related": [
+    "commit",
+    "branch",
+    "merge"
+  ],
+  "author": "Mvch31"
+}

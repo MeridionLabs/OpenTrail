@@ -1,0 +1,11 @@
+{
+  "slug": "detached-head",
+  "term": "Detached HEAD",
+  "definition": "A detached HEAD state occurs when you check out a specific commit rather than a branch, so HEAD points directly to that commit and no branch is selected. Because you are not on a branch, any new commits you make there will not be attached to your main development line or any other branch. Create a new branch at your current HEAD before switching away so those commits aren't left behind.",
+  "example": "git checkout a1b2c3d",
+  "related": [
+    "branch",
+    "commit"
+  ],
+  "author": "muralikrishnagunti"
+}
