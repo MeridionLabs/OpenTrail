@@ -10,6 +10,9 @@ permissions:
 jobs:
   handle-claim:
     if: ${{ !github.event.issue.pull_request && (startsWith(github.event.comment.body, '/claim') || startsWith(github.event.comment.body, '/unclaim')) }}
+    concurrency:
+      group: claim-${{ github.event.issue.number }}
+      queue: max
     runs-on: ubuntu-latest
     steps:
       - name: Process /claim or /unclaim
@@ -20,7 +23,11 @@ jobs:
             const issueNumber = context.issue.number;
             const sender = context.payload.sender.login;
             const text = context.payload.comment.body.trim();
-            const issue = context.payload.issue;
+            const { data: issue } = await github.rest.issues.get({
+              owner,
+              repo,
+              issue_number: issueNumber
+            });
 
             if (issue.state !== "open") {
               return;
