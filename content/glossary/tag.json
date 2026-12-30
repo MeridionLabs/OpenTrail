@@ -1,0 +1,8 @@
+{
+  "slug": "tag",
+  "term": "Tag",
+  "definition": "A Git tag is a fixed label that marks a specific commit in a repository's history so you can easily find and reference it later. Unlike branches, tags do not move as new commits are added, making them ideal for pointing to important milestones. Developers commonly use tags to identify project versions and releases, such as v1.0.0.",
+  "example": "git tag v1.0.0",
+  "related": ["commit", "branch", "repository"],
+  "author": "Parul-Dhiman"
+}
