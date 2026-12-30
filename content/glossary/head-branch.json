@@ -1,0 +1,8 @@
+{
+  "slug": "head-branch",
+  "term": "Head branch",
+  "definition": "The head branch is the source branch on your fork that contains the changes you want to propose in a pull request. When you open a pull request, GitHub compares this head branch against the repository's base branch to show your proposed changes. Pushing additional commits to the same head branch automatically updates the existing open pull request, so you do not need to open a new one.",
+  "example": "After forking OpenTrail, you create a branch called feat/add-head-branch in your fork, commit your new glossary file, and open a pull request using it as the head branch. If a reviewer asks for a wording fix, you commit and push the change to feat/add-head-branch again, and the open pull request updates automatically.",
+  "related": ["pull-request"],
+  "author": "Parul-Dhiman"
+}

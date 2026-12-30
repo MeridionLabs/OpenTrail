@@ -1,0 +1,54 @@
+
+{
+  "id": "git-basics-005",
+  "track": "git-basics",
+  "title": "Inspect repository state with git status",
+  "difficulty": "easy",
+  "points": 10,
+  "prerequisites": ["git-basics-001"],
+  "estimatedMinutes": 5,
+  "steps": [
+    {
+      "instruction": "Run git status on a clean repository before making any changes.",
+      "command": "git status",
+      "explain": "Since the prerequisite only runs git init and creates no commits, git status may initially report \"No commits yet\" and \"nothing to commit (create/copy files and use \\\"git add\\\" to track)\". After at least one commit exists, a clean repository reports \"nothing to commit, working tree clean\"."
+    },
+    {
+      "instruction": "Create a new notes.txt file in your working tree.",
+      "command": "touch notes.txt",
+      "explain": "touch creates notes.txt only in your working tree (the files on disk). Git notices the new file, but it is not tracked in the staging index yet."
+    },
+    {
+      "instruction": "Run git status to inspect how Git reports the untracked file.",
+      "command": "git status",
+      "explain": "notes.txt appears under \"Untracked files\". That section lists files present in your working tree but absent from the current staging index. A file may have appeared in earlier commits and still become untracked if it is deleted and later recreated."
+    },
+    {
+      "instruction": "Stage notes.txt to add it to the staging index.",
+      "command": "git add notes.txt",
+      "explain": "git add copies the current snapshot of notes.txt from your working tree into the staging index (staging area), preparing it for the next commit."
+    },
+    {
+      "instruction": "Run git status again to verify the staged file.",
+      "command": "git status",
+      "explain": "notes.txt now appears under \"Changes to be committed\". This section lists snapshots currently held in the staging index."
+    },
+    {
+      "instruction": "Modify notes.txt in your working tree without staging the new edit.",
+      "command": "echo \"First update\" > notes.txt",
+      "explain": "Editing notes.txt changes only the file in your working tree on disk; the staging index still holds the earlier empty snapshot until you run git add again."
+    },
+    {
+      "instruction": "Run git status to compare your working tree against the staging index.",
+      "command": "git status",
+      "explain": "notes.txt now shows as staged under \"Changes to be committed\" (the snapshot in the staging index) and as modified under \"Changes not staged for commit\" (the newer edit in your working tree). This shows how git status distinguishes untracked, staged, and modified states across your working tree and staging index."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git status(\\s|$)"
+    }
+  ],
+  "author": "swasti-nar"
+}

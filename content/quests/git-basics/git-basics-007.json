@@ -1,0 +1,50 @@
+{
+  "id": "git-basics-007",
+  "track": "git-basics",
+  "title": "Inspect changes with git diff",
+  "difficulty": "easy",
+  "points": 10,
+  "prerequisites": [
+    "git-basics-002"
+  ],
+  "estimatedMinutes": 5,
+  "steps": [
+    {
+      "instruction": "Write a line into README.md, which you staged in quest git-basics-002.",
+      "command": "echo \"Hello OpenTrail\" > README.md",
+      "explain": "The new line exists only in your working directory. The staging area still holds the empty README.md that you added earlier."
+    },
+    {
+      "instruction": "Show the change you have not staged yet.",
+      "command": "git diff",
+      "explain": "git diff compares your working directory with the staging area. Lines that start with + were added and lines that start with - were removed, so you see +Hello OpenTrail."
+    },
+    {
+      "instruction": "Show what the next commit would contain right now.",
+      "command": "git diff --staged",
+      "explain": "git diff --staged compares the staging area with your last commit. README.md is listed as a new file, but without the new line, because that line is not staged. In a repository without commits, everything staged counts as new."
+    },
+    {
+      "instruction": "Stage the new version of README.md.",
+      "command": "git add README.md",
+      "explain": "git add replaces the staged copy with the file as it is now."
+    },
+    {
+      "instruction": "Run git diff again.",
+      "command": "git diff",
+      "explain": "It prints nothing, because your working directory and the staging area are now the same. An empty git diff does not mean that there is nothing to commit."
+    },
+    {
+      "instruction": "Check the staged change before you commit it.",
+      "command": "git diff --staged",
+      "explain": "Now +Hello OpenTrail appears here. Use git diff to review edits before you stage them, and git diff --staged to review exactly what the next commit will record. git diff --cached is another name for the same command."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git diff"
+    }
+  ],
+  "author": "Kartikey22196"
+}

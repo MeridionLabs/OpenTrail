@@ -1,0 +1,37 @@
+{
+  "id": "github-flow-002",
+  "track": "github-flow",
+  "title": "Switch branches cleanly with git switch",
+  "difficulty": "easy",
+  "points": 15,
+  "prerequisites": ["github-flow-001"],
+  "estimatedMinutes": 5,
+  "steps": [
+    {
+      "instruction": "List your local branches to see which branch HEAD currently points to.",
+      "command": "git branch",
+      "explain": "The asterisk (*) shows the branch HEAD currently references, such as feat/first-quest from the previous quest."
+    },
+    {
+      "instruction": "Switch back to the main branch using git switch.",
+      "command": "git switch main",
+      "explain": "git switch moves HEAD from feat/first-quest to main and updates your working tree to match main, while leaving your feature branch intact."
+    },
+    {
+      "instruction": "Verify that HEAD now points to main with a clean working tree.",
+      "command": "git status",
+      "explain": "When you switch branches, HEAD moves to the target branch tip so any new commits you make next will advance main rather than feat/first-quest."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git switch main$"
+    },
+    {
+      "type": "head-at",
+      "branch": "main"
+    }
+  ],
+  "author": "Lentiks18"
+}

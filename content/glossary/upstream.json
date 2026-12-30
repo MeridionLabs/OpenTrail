@@ -1,0 +1,8 @@
+{
+  "slug": "upstream",
+  "term": "Upstream",
+  "definition": "A Git remote, conventionally named upstream, that points to the original repository you forked from. When you clone your fork, Git by default creates a remote named origin that points to it. Because a fork does not automatically receive new commits from the original project, you usually add upstream yourself and run git fetch upstream to download them. Fetching does not merge anything; you then merge a branch such as upstream/main into your local branch and push it to origin to update your fork.",
+  "example": "git remote add upstream https://github.com/MeridionLabs/OpenTrail.git",
+  "related": ["fork", "remote", "clone"],
+  "author": "mannatstarr"
+}

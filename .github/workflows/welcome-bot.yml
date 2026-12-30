@@ -22,7 +22,8 @@ jobs:
               ? context.payload.issue.author_association
               : context.payload.pull_request.author_association;
 
-            if (assoc !== "FIRST_TIME_CONTRIBUTOR" && assoc !== "NONE") {
+            const greeted = ["FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "NONE"];
+            if (!greeted.includes(assoc)) {
               return;
             }
 

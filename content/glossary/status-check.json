@@ -1,0 +1,12 @@
+{
+  "slug": "status-check",
+  "term": "Status check",
+  "definition": "A status check is an automated pass-or-fail report that runs on a pull request's commits, such as OpenTrail's PR Checks workflow validating content and running tests. When a check fails, you can open the pull request's Checks tab or select Details next to the failed check to inspect the log for the specific step that errored. Unlike a human code review where maintainers give feedback on design and clarity, a status check only verifies automated rules and tests.",
+  "example": "OpenTrail's PR Checks workflow fails the 'Run content validation, index build, and unit tests' step if a glossary JSON file is malformed; clicking Details opens the log showing the exact validation error so you can fix it and push a new commit.",
+  "related": [
+    "pull-request",
+    "commit",
+    "push"
+  ],
+  "author": "m7wr"
+}
