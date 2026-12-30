@@ -1,0 +1,35 @@
+{
+    "id": "github-flow-004",
+    "track": "github-flow",
+    "title": "Rebase a feature branch onto main",
+    "difficulty": "medium",
+    "points": 20,
+    "prerequisites": [
+        "github-flow-002"
+    ],
+    "estimatedMinutes": 8,
+    "steps": [
+        {
+            "instruction": "Switch to your existing feature branch before rebasing.",
+            "command": "git switch feat/my-feature",
+            "explain": "Replace feat/my-feature with the name of your existing feature branch. Rebase operates on the currently checked-out branch."
+        },
+        {
+            "instruction": "Rebase your current feature branch onto main.",
+            "command": "git rebase main",
+            "explain": "Git replays the commits from your current feature branch on top of main, creating a linear commit history. This updates your feature branch without modifying main itself."
+        },
+        {
+            "instruction": "Inspect the commit history after rebasing.",
+            "command": "git log --oneline",
+            "explain": "This displays the commit history in a compact format, showing each commit's short hash and message. Use it to inspect the history after rebasing. Avoid rebasing shared branches because rewriting commit history can disrupt collaborators who rely on the original commits."
+        }
+    ],
+    "checks": [
+        {
+            "type": "command-matches",
+            "pattern": "^git rebase main$"
+        }
+    ],
+    "author": "sainiparvesh681-cmd"
+}
