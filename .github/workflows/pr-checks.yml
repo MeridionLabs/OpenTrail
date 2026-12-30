@@ -35,7 +35,7 @@ jobs:
       - name: Run content validation, index build, and unit tests
         run: npm run check
 
-            - name: Verify linked issue in PR body
+      - name: Verify linked issue in PR body
         uses: actions/github-script@v7
         with:
           script: |
