@@ -1,0 +1,12 @@
+{
+  "slug": "fetch",
+  "term": "Fetch",
+  "definition": "Fetching downloads new commits and branches from a remote repository without changing the files you have checked out. Running git fetch origin updates your remote-tracking references, such as origin/main, so you can see what changed on the remote. Your own branches and working files stay the same until you choose to merge or rebase.",
+  "example": "git fetch origin",
+  "related": [
+    "remote",
+    "branch",
+    "merge"
+  ],
+  "author": "blazze-dev"
+}
