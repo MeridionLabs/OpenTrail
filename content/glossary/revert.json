@@ -1,0 +1,10 @@
+{
+  "slug": "revert",
+  "term": "Revert",
+  "definition": "Reverting undoes a published change by creating a new commit that cancels out an earlier one. The original commit stays in the history with the new commit on top of it, so both the original change and the undo remain visible.",
+  "example": "git revert a1b2c3d",
+  "related": [
+    "commit"
+  ],
+  "author": "muralikrishnagunti"
+}
