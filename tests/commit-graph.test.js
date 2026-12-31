@@ -125,6 +125,45 @@ test("SVG shows parent edges, branch pointers, and detached HEAD with a text alt
   });
 });
 
+test("branch histories use separate lanes and edges connect their lane coordinates", () => {
+  withFakeDom(() => {
+    const state = createRepoState({
+      initialized: true,
+      commits: {
+        c000001: { id: "c000001", message: "initial", parents: [] },
+        c000002: { id: "c000002", message: "main work", parents: ["c000001"] },
+        c000003: { id: "c000003", message: "feature work", parents: ["c000001"] },
+        c000004: { id: "c000004", message: "merge prep", parents: ["c000002"] }
+      },
+      branches: { main: "c000004", "feat/login": "c000003" },
+      head: { type: "branch", ref: "main" }
+    });
+    const graph = createCommitGraph(state);
+    const svg = findAll(graph, (node) => node.tagName === "svg")[0];
+    const nodes = findAll(svg, (node) => node.getAttribute("class") === "commit-graph__node");
+    const edges = findAll(svg, (node) => node.tagName === "path");
+    const nodeXById = new Map(
+      nodes.map((node) => [
+        node.getAttribute("data-commit-id"),
+        Number(node.children[0].getAttribute("cx"))
+      ])
+    );
+
+    assert.equal(nodeXById.get("c000001"), 30);
+    assert.equal(nodeXById.get("c000002"), 30);
+    assert.equal(nodeXById.get("c000004"), 30);
+    assert.equal(nodeXById.get("c000003"), 58);
+    assert.equal(
+      edges.find((edge) => edge.getAttribute("data-commit-id") === "c000003").getAttribute("d"),
+      "M 58 188 C 58 112, 30 112, 30 36"
+    );
+    assert.equal(
+      edges.find((edge) => edge.getAttribute("data-commit-id") === "c000004").getAttribute("d"),
+      "M 30 264 C 30 188, 30 188, 30 112"
+    );
+  });
+});
+
 test("attached HEAD is explicitly labeled and graph rendering is deterministic", () => {
   withFakeDom(() => {
     const state = createBranchedState({ type: "branch", ref: "main" });

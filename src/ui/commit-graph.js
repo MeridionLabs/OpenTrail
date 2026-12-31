@@ -1,10 +1,12 @@
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const NODE_X = 30;
-const TEXT_X = 68;
 const BRANCH_X = 410;
 const TOP_PADDING = 36;
 const ROW_HEIGHT = 76;
 const MIN_GRAPH_WIDTH = 600;
+const LANE_WIDTH = 28;
+const LABEL_GAP = 18;
+const LABEL_WIDTH = 320;
 
 function createSvgElement(name, attributes = {}, textContent) {
   const element = document.createElementNS(SVG_NAMESPACE, name);
@@ -65,6 +67,35 @@ function getBranches(state) {
   return Object.entries(branches).sort(([left], [right]) =>
     left < right ? -1 : left > right ? 1 : 0
   );
+}
+
+function assignLanes(commits, branches) {
+  const entryById = new Map(commits.map((commit) => [commit.id, commit]));
+  const laneById = new Map();
+  let nextLane = 0;
+
+  function assignFirstParentPath(tip) {
+    if (!entryById.has(tip) || laneById.has(tip)) return;
+    const lane = nextLane++;
+    const visited = new Set();
+    let id = tip;
+    while (entryById.has(id) && !laneById.has(id) && !visited.has(id)) {
+      visited.add(id);
+      laneById.set(id, lane);
+      id = entryById.get(id).parents[0];
+    }
+  }
+
+  const mainBranch = branches.find(([name]) => name === "main");
+  if (mainBranch) assignFirstParentPath(mainBranch[1]);
+  for (const [name, tip] of branches) {
+    if (name !== "main") assignFirstParentPath(tip);
+  }
+  for (const commit of commits) {
+    assignFirstParentPath(commit.id);
+  }
+
+  return laneById;
 }
 
 function getBadgeWidth(label) {
@@ -162,6 +193,10 @@ export function createCommitGraph(state) {
 
   const entryById = new Map(commits.map((commit) => [commit.id, commit]));
   const rowById = new Map(commits.map((commit, index) => [commit.id, index]));
+  const laneById = assignLanes(commits, branches);
+  const laneCount = Math.max(0, ...laneById.values()) + 1;
+  const textX = NODE_X + (laneCount - 1) * LANE_WIDTH + LABEL_GAP + 20;
+  const branchX = Math.max(BRANCH_X, textX + LABEL_WIDTH);
   const branchesByCommit = new Map();
   for (const [name, commitId] of branches) {
     if (!entryById.has(commitId)) continue;
@@ -182,7 +217,7 @@ export function createCommitGraph(state) {
       return branchWidth + headWidth;
     })
   );
-  const graphWidth = Math.max(MIN_GRAPH_WIDTH, BRANCH_X + longestBadgeRow + 24);
+  const graphWidth = Math.max(MIN_GRAPH_WIDTH, branchX + longestBadgeRow + 24);
 
   const viewport = document.createElement("div");
   viewport.className = "commit-graph__viewport";
@@ -204,15 +239,17 @@ export function createCommitGraph(state) {
 
   for (const [index, commit] of commits.entries()) {
     const childY = TOP_PADDING + index * ROW_HEIGHT;
-    for (const [edgeIndex, parent] of commit.parents.entries()) {
+    for (const parent of commit.parents) {
       const parentRow = rowById.get(parent);
       if (parentRow === undefined) continue;
       const parentY = TOP_PADDING + parentRow * ROW_HEIGHT;
-      const laneX = NODE_X + 18 + edgeIndex * 10;
+      const childX = NODE_X + laneById.get(commit.id) * LANE_WIDTH;
+      const parentX = NODE_X + laneById.get(parent) * LANE_WIDTH;
+      const middleY = (childY + parentY) / 2;
       svg.append(
         createSvgElement("path", {
           class: "commit-graph__edge",
-          d: `M ${NODE_X} ${childY} C ${laneX} ${childY}, ${laneX} ${parentY}, ${NODE_X} ${parentY}`,
+          d: `M ${childX} ${childY} C ${childX} ${middleY}, ${parentX} ${middleY}, ${parentX} ${parentY}`,
           "data-commit-id": commit.id,
           "data-parent-id": parent
         })
@@ -222,6 +259,7 @@ export function createCommitGraph(state) {
 
   for (const [index, commit] of commits.entries()) {
     const y = TOP_PADDING + index * ROW_HEIGHT;
+    const x = NODE_X + laneById.get(commit.id) * LANE_WIDTH;
     const node = createSvgElement("g", {
       class: "commit-graph__node",
       "data-commit-id": commit.id
@@ -229,23 +267,23 @@ export function createCommitGraph(state) {
     node.append(
       createSvgElement("circle", {
         class: "commit-graph__node-dot",
-        cx: NODE_X,
+        cx: x,
         cy: y,
         r: 10
       }),
       createSvgElement(
         "text",
-        { class: "commit-graph__id", x: TEXT_X, y: y - 3 },
+        { class: "commit-graph__id", x: textX, y: y - 3 },
         commit.id
       ),
       createSvgElement(
         "text",
-        { class: "commit-graph__message", x: TEXT_X, y: y + 17 },
+        { class: "commit-graph__message", x: textX, y: y + 17 },
         commit.message.length > 42 ? `${commit.message.slice(0, 39)}...` : commit.message || "(no message)"
       )
     );
 
-    let badgeX = BRANCH_X;
+    let badgeX = branchX;
     for (const name of branchesByCommit.get(commit.id) || []) {
       badgeX += appendBadge(svg, name, badgeX, y, "commit-graph__branch-badge") + 8;
     }
