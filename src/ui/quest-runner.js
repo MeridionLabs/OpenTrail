@@ -61,6 +61,7 @@ export function createQuestRunner(quest, options = {}) {
     canRun = true,
     isCompleted = false,
     questState,
+    historyStart = 0,
     idPrefix = "quest-runner",
     onCommand = () => {
       throw new Error("No command runner is available.");
@@ -289,14 +290,20 @@ export function createQuestRunner(quest, options = {}) {
       .filter(Boolean)
       .join("\n");
     commandInput.value = "";
-    updateState(result.state);
+    updateState(result.state, { allowCompletion: true });
     if (!result.ok) {
       announce(`Command failed: ${result.output || result.explanation}`);
     }
   });
 
-  function updateState(state) {
-    const result = evaluateQuestChecks(state, quest);
+  function updateState(state, { allowCompletion = false } = {}) {
+    const questState = {
+      ...state,
+      history: Array.isArray(state?.history)
+        ? state.history.slice(historyStart)
+        : []
+    };
+    const result = evaluateQuestChecks(questState, quest);
     result.results.forEach((checkResult, index) => {
       const status = getCheckStatus(checkResult.passed);
       const entry = checkEntries[index];
@@ -310,7 +317,7 @@ export function createQuestRunner(quest, options = {}) {
     const passedCount = result.results.filter((check) => check.passed).length;
     checksSummary.textContent = `${passedCount} of ${result.results.length} checks passed.`;
 
-    if (result.passed && canRun && !completed) {
+    if (result.passed && canRun && !completed && allowCompletion) {
       try {
         const progress = onComplete(quest);
         completed = true;

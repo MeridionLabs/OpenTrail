@@ -221,6 +221,46 @@ test("createQuestRunner inserts command, updates checks live, and awards XP only
   });
 });
 
+test("createQuestRunner ignores matching commands from before the quest opened", async () => {
+  await withFakeDom(async () => {
+    const quest = {
+      id: "git-basics-005",
+      track: "git-basics",
+      title: "Initialize a repository",
+      difficulty: "easy",
+      points: 10,
+      steps: [{ instruction: "Initialize a repository.", command: "git init" }],
+      checks: [{ type: "command-matches", pattern: "^git init$" }]
+    };
+    let state = { ...createRepoState(), history: ["git init"] };
+    let completeCalls = 0;
+    const runner = createQuestRunner(quest, {
+      historyStart: state.history.length,
+      onCommand(command) {
+        const result = dispatchCommand(state, command);
+        state = result.state;
+        return result;
+      },
+      onComplete() {
+        completeCalls += 1;
+      }
+    });
+
+    runner.updateState(state);
+    assert.equal(completeCalls, 0);
+    const badge = findAll(runner.element, (n) =>
+      n.className.includes("quest-runner__check-status")
+    )[0];
+    assert.equal(badge.children[1].textContent, "Pending");
+
+    const input = findAll(runner.element, (n) => n.tagName === "INPUT")[0];
+    const form = findAll(runner.element, (n) => n.tagName === "FORM")[0];
+    input.value = "git init";
+    await form.dispatch("submit", { preventDefault() {} });
+    assert.equal(completeCalls, 1);
+  });
+});
+
 test("locked runner disables command input and Insert button and does not complete", () => {
   withFakeDom(() => {
     const quest = {

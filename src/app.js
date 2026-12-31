@@ -98,6 +98,7 @@ function openQuest(quest) {
   if (!runnerContainer) return;
 
   activeQuestId = quest.id;
+  const historyStart = simulatorState.history.length;
   progress = loadProgress();
   const state = getQuestState(quest, progress);
   let startError = "";
@@ -114,6 +115,7 @@ function openQuest(quest) {
     canRun: state !== "locked",
     isCompleted: state === "completed",
     questState: runnerState,
+    historyStart,
     onCommand(command) {
       const result = dispatchCommand(simulatorState, command);
       simulatorState = result.state;
