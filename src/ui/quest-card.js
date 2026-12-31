@@ -76,7 +76,9 @@ export function QuestCard(quest, state = "available", onOpen) {
     openButton.type = "button";
     openButton.className = "quest-card__open";
     openButton.dataset.questId = quest.id;
-    openButton.textContent = safeState === "completed" ? "Review quest" : "Open quest";
+    const actionLabel = safeState === "completed" ? "Review quest" : "Open quest";
+    openButton.textContent = actionLabel;
+    openButton.setAttribute("aria-label", `${actionLabel}: ${quest.title}`);
     openButton.disabled = safeState === "locked";
     openButton.addEventListener("click", onOpen);
     card.append(openButton);

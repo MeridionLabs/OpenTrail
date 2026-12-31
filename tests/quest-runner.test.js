@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { loadProgress, markQuestCompleted } from "../src/progress.js";
 import { createRepoState, dispatchCommand } from "../src/sim/git-engine.js";
 import { createQuestRunner } from "../src/ui/quest-runner.js";
 
@@ -128,6 +129,15 @@ test("prior matching history does not complete a quest until its command is run"
     };
     let state = createRepoState({ initialized: true, history: ["git status"] });
     let completeCalls = 0;
+    const storageData = new Map();
+    const storage = {
+      getItem(key) {
+        return storageData.get(key) ?? null;
+      },
+      setItem(key, value) {
+        storageData.set(key, value);
+      }
+    };
     const runner = createQuestRunner(quest, {
       historyStart: state.history.length,
       onCommand(command) {
@@ -137,6 +147,7 @@ test("prior matching history does not complete a quest until its command is run"
       },
       onComplete() {
         completeCalls += 1;
+        return markQuestCompleted(quest.id, quest.points, storage);
       }
     });
 
@@ -153,6 +164,7 @@ test("prior matching history does not complete a quest until its command is run"
     input.value = "git status";
     await form.dispatch("submit", { preventDefault() {} });
     assert.equal(completeCalls, 1);
+    assert.equal(loadProgress(storage).xp, 10);
     checkBadge = findAll(
       runner.element,
       (node) => node.className.includes("quest-runner__check-status")
@@ -162,5 +174,63 @@ test("prior matching history does not complete a quest until its command is run"
     input.value = "git status";
     await form.dispatch("submit", { preventDefault() {} });
     assert.equal(completeCalls, 1);
+    assert.equal(loadProgress(storage).xp, 10);
+  });
+});
+
+test("locked quests disable commands and cannot run", async () => {
+  await withFakeDom(async () => {
+    let commandCalls = 0;
+    const runner = createQuestRunner(createQuest(), {
+      canRun: false,
+      questState: "locked",
+      onCommand() {
+        commandCalls += 1;
+        return { ok: true, state: createRepoState(), output: "", explanation: "" };
+      }
+    });
+
+    const input = findAll(runner.element, (node) => node.tagName === "INPUT")[0];
+    const buttons = findAll(runner.element, (node) => node.tagName === "BUTTON");
+    const form = findAll(runner.element, (node) => node.tagName === "FORM")[0];
+    const status = findAll(
+      runner.element,
+      (node) => node.className.includes("quest-runner__status")
+    )[0];
+
+    assert.equal(input.disabled, true);
+    assert.equal(
+      buttons.filter((button) => button.textContent !== "Copy").every((button) => button.disabled),
+      true
+    );
+    assert.equal(status.children[1].textContent, "Locked");
+    input.value = "git init";
+    await form.dispatch("submit", { preventDefault() {} });
+    assert.equal(commandCalls, 0);
+  });
+});
+
+test("Escape closes the runner and prevents the default key action", async () => {
+  await withFakeDom(async () => {
+    let closeCalls = 0;
+    const runner = createQuestRunner(createQuest(), {
+      onClose() {
+        closeCalls += 1;
+      }
+    });
+    const event = {
+      key: "Escape",
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      }
+    };
+
+    await runner.element.dispatch("keydown", event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(closeCalls, 1);
+
+    await runner.element.dispatch("keydown", { key: "Escape", defaultPrevented: true });
+    assert.equal(closeCalls, 1);
   });
 });
