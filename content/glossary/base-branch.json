@@ -1,0 +1,8 @@
+{
+  "slug": "base-branch",
+  "term": "Base branch",
+  "definition": "The base branch is the target branch in a repository that you want your pull request's changes to be merged into. When GitHub compares your work, it calculates the diff between your branch and the selected base branch. Changing the base branch updates that comparison, so the pull request will show a different set of commits and file changes.",
+  "example": "After forking OpenTrail, you create a feature branch like feat/add-base-branch in your fork and open a pull request targeting MeridionLabs/OpenTrail's main branch as the base branch. If you switch the base branch to a different branch, GitHub compares your feature branch against that branch instead and may show extra unrelated commits or changes.",
+  "related": ["pull-request"],
+  "author": "Parul-Dhiman"
+}

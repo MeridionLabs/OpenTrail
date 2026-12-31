@@ -1,0 +1,12 @@
+{
+  "slug": "gitignore",
+  "term": ".gitignore",
+  "definition": ".gitignore tells Git to ignore matching untracked files and directories; for example, add `logs/` to ignore the logs directory. It only ignores untracked files, so a file that has already been committed stays tracked until you remove it from Git's index with `git rm --cached <file>`.",
+  "example": "logs/",
+  "related": [
+    "repository",
+    "commit",
+    "staging-area"
+  ],
+  "author": "devshruti935"
+}
