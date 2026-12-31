@@ -1,0 +1,129 @@
+.commit-graph {
+  min-width: 0;
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--surface);
+}
+
+.commit-graph__caption {
+  margin-bottom: 0.75rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.commit-graph__viewport {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.4rem;
+  background: var(--bg);
+}
+
+.commit-graph__svg {
+  display: block;
+  width: 100%;
+  min-width: 34rem;
+  height: auto;
+}
+
+.commit-graph__edge {
+  fill: none;
+  stroke: #94a3b8;
+  stroke-width: 2;
+}
+
+.commit-graph__node-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.commit-graph__id {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.commit-graph__message {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.commit-graph__badge rect {
+  stroke-width: 1;
+}
+
+.commit-graph__branch-badge rect {
+  fill: #334155;
+  stroke: #cbd5e1;
+}
+
+.commit-graph__head-badge rect {
+  fill: var(--focus-ring);
+  stroke: #f8fafc;
+}
+
+.commit-graph__badge-label {
+  fill: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.commit-graph__head-badge .commit-graph__badge-label {
+  fill: #0f172a;
+}
+
+.commit-graph__placeholder,
+.commit-graph__head-summary,
+.commit-graph__details {
+  color: var(--text-muted);
+}
+
+.commit-graph__placeholder {
+  margin: 0;
+  padding: 0.75rem;
+}
+
+.commit-graph__details {
+  margin-top: 0.75rem;
+}
+
+.commit-graph__details summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.commit-graph__summary-list {
+  padding-inline-start: 1.5rem;
+}
+
+.commit-graph__summary-list li {
+  margin-top: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.commit-graph__viewport:focus-visible,
+.commit-graph__details summary:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .commit-graph {
+    padding: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .commit-graph * {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}
