@@ -43,6 +43,23 @@
   font-size: 0.85rem;
 }
 
+.quest-card__open {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.4rem;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quest-card__open:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 /* Locked: dashed border and explicit lock label */
 .quest-card--locked {
   border-style: dashed;
