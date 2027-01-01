@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="./styles/tokens.css" />
     <link rel="stylesheet" href="./styles/quest-card.css" />
     <link rel="stylesheet" href="./styles/quest-runner.css" />
+    <link rel="stylesheet" href="./styles/terminal.css" />
+    <link rel="stylesheet" href="./styles/commit-graph.css" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -17,6 +19,7 @@
         <nav aria-label="Primary navigation">
           <ul class="nav-list">
             <li><a href="#tracks">Tracks</a></li>
+            <li><a href="#workspace">Workspace</a></li>
             <li><a href="./docs/first-pr-in-10-minutes.md">First PR Guide</a></li>
             <li><a href="./docs/git-cheat-sheet.md">Git Cheat Sheet</a></li>
             <li>
@@ -53,6 +56,18 @@
           <p class="muted">Loading starter quests...</p>
         </div>
         <div id="quest-runner" hidden></div>
+      </section>
+
+      <section id="workspace" class="workspace-section" aria-labelledby="workspace-title">
+        <h2 id="workspace-title">Interactive Git Workspace</h2>
+        <p class="section-note">
+          Practice Git commands directly in the sandbox terminal and watch the commit graph update
+          in real time.
+        </p>
+        <div class="workspace-grid">
+          <div id="terminal-container"></div>
+          <div id="commit-graph-container"></div>
+        </div>
       </section>
     </main>
 
