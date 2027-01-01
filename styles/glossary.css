@@ -1,0 +1,315 @@
+/* Ensure header nav wraps cleanly on narrow viewports (>= 320px) */
+.nav-list {
+  flex-wrap: wrap;
+  row-gap: 0.5rem;
+}
+
+.glossary-section {
+  margin: var(--space-lg) 0;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--surface-border);
+}
+
+.glossary-view {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.glossary-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: var(--space-md);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+}
+
+.glossary-search__label {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.glossary-search__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.glossary-search__input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.45rem;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.glossary-search__input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.9;
+}
+
+.glossary-search__input:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-color: var(--focus-ring);
+}
+
+.glossary-search__clear,
+.glossary-empty__reset {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.45rem;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.glossary-search__clear:hover,
+.glossary-empty__reset:hover {
+  background: #7dd3fc;
+  border-color: #7dd3fc;
+}
+
+.glossary-controls__count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.glossary-results {
+  min-width: 0;
+}
+
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-md);
+}
+
+.glossary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: var(--space-md);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glossary-card--highlighted {
+  border: 2px solid var(--focus-ring);
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.22);
+}
+
+.glossary-card__term {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.15rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.glossary-card__term:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+  border-radius: 0.25rem;
+}
+
+.glossary-card__definition {
+  margin: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.glossary-card__label {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.glossary-card__example {
+  min-width: 0;
+}
+
+.glossary-card__code {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  max-width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.45rem;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.glossary-card__related {
+  min-width: 0;
+}
+
+.glossary-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.glossary-chip {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--bg);
+  color: #7dd3fc;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.glossary-chip:hover {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.glossary-chip--unindexed {
+  border-style: dashed;
+  border-color: #94a3b8;
+  color: var(--text-muted);
+}
+
+.glossary-chip--unindexed:hover {
+  background: #334155;
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.glossary-card__author {
+  margin: auto 0 0;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--surface-border);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.glossary-empty {
+  margin: 0;
+  padding: var(--space-md);
+  background: var(--surface);
+  border: 1px dashed var(--surface-border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.glossary-empty p {
+  margin: 0 0 0.75rem;
+}
+
+.glossary-empty code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.tips-section {
+  min-width: 0;
+  padding-top: var(--space-sm);
+}
+
+.tips-section__heading {
+  margin: 0 0 0.75rem;
+  color: var(--text);
+}
+
+.tips-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tips-list__item {
+  min-width: 0;
+}
+
+.tips-list__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  color: #7dd3fc;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.tips-list__link:hover {
+  border-color: var(--accent);
+  background: #243449;
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.tips-list__title {
+  min-width: 0;
+}
+
+.tips-list__arrow {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+@media (max-width: 480px) {
+  .glossary-controls,
+  .glossary-card {
+    padding: 1rem;
+  }
+
+  .glossary-search__clear {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glossary-card,
+  .tips-list__link {
+    transition: none;
+  }
+}

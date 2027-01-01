@@ -7,6 +7,7 @@ import {
 import { createRepoState, dispatchCommand } from "./sim/git-engine.js";
 import { QuestCard } from "./ui/quest-card.js";
 import { createQuestRunner } from "./ui/quest-runner.js";
+import { mountGlossaryView } from "./ui/glossary-view.js";
 
 let quests = [];
 let simulatorState = createRepoState();
@@ -138,3 +139,4 @@ async function renderStarterQuests() {
 }
 
 renderStarterQuests();
+mountGlossaryView(document.getElementById("glossary-view"));
