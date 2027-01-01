@@ -7,10 +7,40 @@ import {
 import { createRepoState, dispatchCommand } from "./sim/git-engine.js";
 import { QuestCard } from "./ui/quest-card.js";
 import { createQuestRunner } from "./ui/quest-runner.js";
+import { createCommitGraph } from "./ui/commit-graph.js";
+import { createTerminal } from "./ui/terminal.js";
 
 let quests = [];
 let simulatorState = createRepoState();
 let activeQuestId = null;
+let activeQuestRunner = null;
+let terminal = null;
+
+function renderCommitGraph() {
+  const container = document.getElementById("commit-graph-container");
+  if (!container) return;
+  container.replaceChildren(createCommitGraph(simulatorState));
+}
+
+function handleSimulatorStateChange(nextState) {
+  simulatorState = nextState;
+  renderCommitGraph();
+  if (activeQuestRunner) {
+    activeQuestRunner.updateState(simulatorState);
+  }
+}
+
+function mountWorkspace() {
+  const terminalContainer = document.getElementById("terminal-container");
+  if (terminalContainer) {
+    terminal = createTerminal({
+      initialState: simulatorState,
+      onStateChange: handleSimulatorStateChange
+    });
+    terminalContainer.replaceChildren(terminal.element);
+  }
+  renderCommitGraph();
+}
 
 function getQuestState(quest, progress = loadProgress()) {
   const savedQuest = Object.hasOwn(progress.quests, quest.id)
@@ -54,6 +84,7 @@ function closeQuestRunner() {
 
   const questIdToFocus = activeQuestId;
   activeQuestId = null;
+  activeQuestRunner = null;
   runnerContainer.replaceChildren();
   runnerContainer.hidden = true;
   if (questIdToFocus) {
@@ -91,6 +122,8 @@ function openQuest(quest) {
     onCommand(command) {
       const result = dispatchCommand(simulatorState, command);
       simulatorState = result.state;
+      terminal?.setState(simulatorState);
+      renderCommitGraph();
       return result;
     },
     onComplete(completedQuest) {
@@ -100,6 +133,7 @@ function openQuest(quest) {
     },
     onClose: closeQuestRunner
   });
+  activeQuestRunner = runner;
   runnerContainer.replaceChildren(runner.element);
   runnerContainer.hidden = false;
   runner.updateState(simulatorState);
@@ -138,3 +172,4 @@ async function renderStarterQuests() {
 }
 
 renderStarterQuests();
+mountWorkspace();
