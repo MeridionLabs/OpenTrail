@@ -1,0 +1,48 @@
+{
+  "id": "algo-card-001",
+  "track": "algo-card",
+  "title": "Create your first binary search algorithm card",
+  "difficulty": "easy",
+  "points": 15,
+  "prerequisites": [
+    "git-basics-003"
+  ],
+  "estimatedMinutes": 10,
+  "steps": [
+    {
+      "instruction": "Create and switch to a dedicated feature branch named feat/binary-search-card.",
+      "command": "git switch -c feat/binary-search-card",
+      "explain": "Creating a feature branch keeps your new algorithm card separate from the main branch. That way main stays clean and ready to sync while you build, review, and revise your contribution before opening a pull request."
+    },
+    {
+      "instruction": "Create an empty cards/binary-search.json file (ensuring the cards/ directory exists first in a real terminal).",
+      "command": "touch cards/binary-search.json",
+      "explain": "OpenTrail's virtual workspace accepts nested paths directly, so touch cards/binary-search.json works as-is in the simulator. On a real computer, touch does not create missing parent directories, so if cards/ does not already exist in your working directory, create the cards folder first using your file explorer or editor (or your OS folder-creation command, which is outside this simulator's allowlist) before running touch. Remember that touch only creates an empty placeholder file."
+    },
+    {
+      "instruction": "Open cards/binary-search.json in your editor and write a structured JSON description of binary search.",
+      "explain": "Because touch only creates an empty file, you need to open cards/binary-search.json in a text or code editor and add the content yourself. Structured JSON lets tools and reviewers read each algorithm consistently instead of parsing free-form notes. Binary search requires its input array to be sorted so each comparison can safely discard half of the remaining search space. OpenTrail does not document an official Prism card schema yet, so treat the following as an introductory educational example rather than a required Prism format: {\"name\": \"Binary Search\", \"description\": \"Finds the index of a target value in a sorted array by repeatedly halving the search interval.\", \"problem\": \"Locate a target element quickly within an ordered collection without scanning every item.\", \"input\": {\"array\": \"A sorted list of comparable values\", \"target\": \"The value to search for\"}, \"output\": \"The zero-based index of target if found, or -1 if it is not present.\", \"preconditions\": [\"The input array must be sorted in ascending order before searching.\"], \"steps\": [\"Set low to 0 and high to array.length - 1.\", \"While low <= high, compute mid = Math.floor((low + high) / 2).\", \"If array[mid] equals target, return mid.\", \"If array[mid] < target, set low = mid + 1; otherwise set high = mid - 1.\", \"If the loop ends without a match, return -1.\"], \"timeComplexity\": {\"best\": \"O(1)\", \"average\": \"O(log n)\", \"worst\": \"O(log n)\"}, \"spaceComplexity\": \"O(1) iterative\", \"example\": {\"input\": {\"array\": [2, 5, 8, 12, 16, 23, 38], \"target\": 16}, \"output\": 4}}"
+    },
+    {
+      "instruction": "Stage your new algorithm card file with git add.",
+      "command": "git add cards/binary-search.json",
+      "explain": "Staging copies the current snapshot of cards/binary-search.json from your working directory into Git's staging area (index). Only staged changes are included in your next commit, which keeps your contribution focused on the file you intend to save."
+    },
+    {
+      "instruction": "Commit the staged algorithm card with a clear, descriptive message.",
+      "command": "git commit -m \"Add binary search algorithm card\"",
+      "explain": "Committing records your staged file as a permanent snapshot in Git history along with your message, author, and timestamp. A clear commit message explains what changed so collaborators and reviewers can quickly understand your contribution."
+    }
+  ],
+  "checks": [
+    {
+      "type": "command-matches",
+      "pattern": "^git commit"
+    },
+    {
+      "type": "commit-count",
+      "min": 1
+    }
+  ],
+  "author": "mannatstarr"
+}
