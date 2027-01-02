@@ -1,0 +1,11 @@
+{
+  "id": "streak-7",
+  "name": "Seven-Day Streak",
+  "description": "Awarded for practising with OpenTrail for seven consecutive Days.",
+  "category": "local",
+  "icon": "flame",
+  "criteria": {
+    "type": "streak-days",
+    "days": 7
+  }
+}
